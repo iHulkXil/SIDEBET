@@ -100,6 +100,7 @@ export interface StadiumTheme {
   netColor: string;
   turfTextureUrl?: string;
   crowdBannerText?: string;
+  lightingPreset?: 'night' | 'day' | 'sunset';
 }
 
 export interface BallTheme {
@@ -192,6 +193,16 @@ export interface MatchStateSnapshot {
   lastSaveProbability: number | null; // 0..1
   countdownSeconds: number | null;
   lastOutcome: ShotOutcome | null;
+  lastShotSpeedKmh: number;
+  lastHitPost: boolean;
+  bannerEvent: {
+    id: number;
+    type: 'goal' | 'saved' | 'post' | 'missed';
+    headline: string;
+    subline: string;
+    shotSpeedKmh: number;
+    overlapPct: number;
+  } | null;
   statusMessage: string;
   subMessage: string;
   handoffNextPlayerLabel: string | null;

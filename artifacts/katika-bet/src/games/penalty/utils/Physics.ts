@@ -77,30 +77,48 @@ export function calculateBallVelocityToTarget(
 }
 
 /**
- * Compute how much of the Striker's selected shot area overlaps the Goalkeeper's selected save area,
- * and convert that overlap fraction directly into save probability (0..0.95).
+ * Compute how much of the Striker's circular Shot Zone overlaps the Goalkeeper's circular Save Zone
+ * in true physical goal-face meters (7.32m x 2.44m), converting the exact circle intersection area
+ * fraction directly into save probability (0..0.95).
  */
 export function calculateGoalRegionOverlap(
   shotArea: GoalRegion,
   saveArea: GoalRegion,
+  goalWidth = 7.32,
+  goalHeight = 2.44,
 ): { overlapRatio: number; saveProbability: number } {
-  const sLeft = shotArea.x - shotArea.rx;
-  const sRight = shotArea.x + shotArea.rx;
-  const sBottom = shotArea.y - shotArea.ry;
-  const sTop = shotArea.y + shotArea.ry;
+  const halfW = goalWidth / 2;
+  const halfH = goalHeight / 2;
 
-  const kLeft = saveArea.x - saveArea.rx;
-  const kRight = saveArea.x + saveArea.rx;
-  const kBottom = saveArea.y - saveArea.ry;
-  const kTop = saveArea.y + saveArea.ry;
+  const sx = shotArea.x * halfW;
+  const sy = shotArea.y * halfH;
+  const kx = saveArea.x * halfW;
+  const ky = saveArea.y * halfH;
 
-  const iWidth = Math.max(0, Math.min(sRight, kRight) - Math.max(sLeft, kLeft));
-  const iHeight = Math.max(0, Math.min(sTop, kTop) - Math.max(sBottom, kBottom));
-  const intersectionArea = iWidth * iHeight;
-  const totalShotArea = Math.max(0.0001, (2 * shotArea.rx) * (2 * shotArea.ry));
+  // Compute physical circle radii in meters (average of rx*halfW and ry*halfH so circles remain exact)
+  const r1 = Math.max(0.08, (shotArea.rx * halfW + shotArea.ry * halfH) * 0.5);
+  const r2 = Math.max(0.08, (saveArea.rx * halfW + saveArea.ry * halfH) * 0.5);
 
+  const d = Math.hypot(sx - kx, sy - ky);
+  let intersectionArea = 0;
+
+  if (d >= r1 + r2) {
+    intersectionArea = 0;
+  } else if (d <= Math.abs(r2 - r1)) {
+    const rMin = Math.min(r1, r2);
+    intersectionArea = Math.PI * rMin * rMin;
+  } else {
+    const c1 = THREE.MathUtils.clamp((d * d + r1 * r1 - r2 * r2) / (2 * d * r1), -1, 1);
+    const c2 = THREE.MathUtils.clamp((d * d + r2 * r2 - r1 * r1) / (2 * d * r2), -1, 1);
+    const part1 = r1 * r1 * Math.acos(c1);
+    const part2 = r2 * r2 * Math.acos(c2);
+    const term = Math.max(0, (-d + r1 + r2) * (d + r1 - r2) * (d - r1 + r2) * (d + r1 + r2));
+    intersectionArea = part1 + part2 - 0.5 * Math.sqrt(term);
+  }
+
+  const totalShotArea = Math.PI * r1 * r1;
   const overlapRatio = THREE.MathUtils.clamp(intersectionArea / totalShotArea, 0, 1);
-  // Zero overlap = 0% save chance; 100% overlap = 95% save chance
+  // Zero overlap = 0% save chance; full circle coverage = 95% save chance
   const saveProbability =
     overlapRatio <= 0.005 ? 0 : THREE.MathUtils.clamp(overlapRatio * 0.95, 0, 0.95);
 

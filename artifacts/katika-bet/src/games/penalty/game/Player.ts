@@ -1,6 +1,5 @@
 /**
- * Animated Striker Entity (powered by /models/footballer-animated.glb via AssetManager)
- * Preserves jainalokk/soccer.io src/game/Player.js run-up, directional aim arrow, and shoot flow.
+ * Animated Striker Entity (PBR Mixamo rig + holographic FIFA broadcast directional vector)
  */
 import * as THREE from 'three';
 import type { AssetManager, CharacterRigInstance } from '../assets/AssetManager';
@@ -15,18 +14,15 @@ export class Player {
 
   private rig: CharacterRigInstance | null = null;
   private runUpProgress = 0;
-  private readonly runUpDuration = 0.62; // Seconds to sprint to ball
+  private readonly runUpDuration = 0.62;
   private runUpCallback: (() => void) | null = null;
   private kickFired = false;
 
-  // Preserved directional indicator arrow + cartoon goal reticle
+  // Sleek holographic broadcast directional vector + power chevron
   private arrowGroup: THREE.Group;
-  private arrowBodyMat: THREE.MeshBasicMaterial;
+  private arrowBeamMat: THREE.MeshBasicMaterial;
   private arrowHeadMat: THREE.MeshBasicMaterial;
-  private goalReticle: THREE.Mesh;
-  private goalReticleMat: THREE.MeshBasicMaterial;
   private tempColor = new THREE.Color();
-  private reticleTarget = new THREE.Vector3();
   private rigLoadToken = 0;
   private disposables: Array<{ dispose: () => void }> = [];
 
@@ -46,36 +42,38 @@ export class Player {
     );
     this.scene.add(this.group);
 
-    // Build directional aim arrow (preserved & enhanced from soccer.io)
+    // Sleek holographic launch vector projected from penalty spot toward goal
     this.arrowGroup = new THREE.Group();
-    const bodyGeo = new THREE.BoxGeometry(0.11, 0.08, 1.55);
-    const headGeo = new THREE.ConeGeometry(0.28, 0.52, 10);
-    this.arrowBodyMat = new THREE.MeshBasicMaterial({ color: '#FACC15' });
-    this.arrowHeadMat = new THREE.MeshBasicMaterial({ color: '#FACC15' });
+    const beamGeo = new THREE.CylinderGeometry(0.025, 0.065, 1.85, 12, 1, true);
+    beamGeo.rotateX(Math.PI / 2);
+    this.arrowBeamMat = new THREE.MeshBasicMaterial({
+      color: '#FACC15',
+      transparent: true,
+      opacity: 0.68,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beam = new THREE.Mesh(beamGeo, this.arrowBeamMat);
+    beam.position.z = -1.15;
 
-    const body = new THREE.Mesh(bodyGeo, this.arrowBodyMat);
-    body.position.z = -0.85;
+    const headGeo = new THREE.ConeGeometry(0.18, 0.44, 14);
+    headGeo.rotateX(-Math.PI / 2);
+    this.arrowHeadMat = new THREE.MeshBasicMaterial({
+      color: '#FACC15',
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
     const head = new THREE.Mesh(headGeo, this.arrowHeadMat);
-    head.rotation.x = -Math.PI / 2;
-    head.position.z = -1.85;
+    head.position.z = -2.25;
 
-    this.arrowGroup.add(body, head);
+    this.arrowGroup.add(beam, head);
     this.arrowGroup.position.set(0, 0.24, 11);
     this.scene.add(this.arrowGroup);
 
-    // Target reticle in front of goal so aiming on mobile/desktop is unmistakable
-    const reticleGeo = new THREE.RingGeometry(0.26, 0.38, 24);
-    this.goalReticleMat = new THREE.MeshBasicMaterial({
-      color: '#FACC15',
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.85,
-    });
-    this.goalReticle = new THREE.Mesh(reticleGeo, this.goalReticleMat);
-    this.goalReticle.position.set(0, 1.1, 0.15);
-    this.scene.add(this.goalReticle);
-
-    this.disposables.push(bodyGeo, headGeo, this.arrowBodyMat, this.arrowHeadMat, reticleGeo, this.goalReticleMat);
+    this.disposables.push(beamGeo, headGeo, this.arrowBeamMat, this.arrowHeadMat);
     void this.loadRig(profile, team);
   }
 
@@ -107,7 +105,6 @@ export class Player {
     this.showAimHelpers = visible;
     if (!visible) {
       this.arrowGroup.visible = false;
-      this.goalReticle.visible = false;
     }
   }
 
@@ -118,7 +115,6 @@ export class Player {
     this.kickFired = false;
     this.runUpCallback = onImpact;
     this.arrowGroup.visible = false;
-    this.goalReticle.visible = false;
     this.rig?.play('run', { loop: true, timeScale: 1.25, fade: 0.08 });
   }
 
@@ -134,34 +130,33 @@ export class Player {
     const dt = Math.min(deltaTime, 0.05);
     this.rig?.update(dt);
 
-    // Update aim arrow while aiming (Level renders the 3D goal shot-zone box)
     if (!this.isRunningUp && this.showAimHelpers && this.controls.role === 'shoot') {
       const dir: Vec2 = { x: this.controls.shotArea.x, y: this.controls.shotArea.y };
       this.arrowGroup.visible = true;
-      this.goalReticle.visible = false;
 
-      // Rotate arrow in XZ & pitch slightly with Y
-      const yaw = -Math.atan2(dir.x * 0.45, 1);
-      const pitch = THREE.MathUtils.clamp((dir.y + 0.35) * 0.28, -0.05, 0.45);
+      const yaw = -Math.atan2(dir.x * 0.34, 1);
+      const pitch = THREE.MathUtils.clamp((dir.y + 0.55) * 0.18, 0.02, 0.34);
       this.arrowGroup.rotation.set(pitch, yaw, 0);
 
       if (this.controls.isPowerActive) {
-        const scale = 0.75 + this.controls.power * 1.45;
-        this.arrowGroup.scale.set(scale, scale, scale);
-        const hue = THREE.MathUtils.lerp(0.32, 0.02, this.controls.power);
-        this.tempColor.setHSL(hue, 0.95, 0.54);
-        this.arrowBodyMat.color.copy(this.tempColor);
+        const scaleZ = 0.8 + this.controls.power * 1.45;
+        const scaleXY = 0.9 + this.controls.power * 0.45;
+        this.arrowGroup.scale.set(scaleXY, scaleXY, scaleZ);
+        const hue = THREE.MathUtils.lerp(0.35, 0.03, this.controls.power);
+        this.tempColor.setHSL(hue, 0.95, 0.56);
+        this.arrowBeamMat.color.copy(this.tempColor);
         this.arrowHeadMat.color.copy(this.tempColor);
+        this.arrowBeamMat.opacity = 0.82;
       } else {
         this.arrowGroup.scale.set(1, 1, 1);
         this.tempColor.set('#FACC15');
-        this.arrowBodyMat.color.copy(this.tempColor);
+        this.arrowBeamMat.color.copy(this.tempColor);
         this.arrowHeadMat.color.copy(this.tempColor);
+        this.arrowBeamMat.opacity = 0.55;
       }
     } else if (this.isRunningUp) {
       this.runUpProgress += dt / this.runUpDuration;
 
-      // Crossfade from Run into Kick slightly before reaching the ball so foot strike aligns with ball launch
       if (this.runUpProgress >= 0.72 && !this.kickFired) {
         this.kickFired = true;
         this.rig?.play('kick', { loop: false, timeScale: 1.35, fade: 0.06 });
@@ -200,7 +195,6 @@ export class Player {
     this.rig?.dispose();
     this.scene.remove(this.group);
     this.scene.remove(this.arrowGroup);
-    this.scene.remove(this.goalReticle);
     this.disposables.forEach((d) => d.dispose());
     this.disposables = [];
   }

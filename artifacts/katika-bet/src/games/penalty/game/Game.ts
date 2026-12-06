@@ -1,9 +1,16 @@
 /**
- * Cartoon 3D Penalty Shootout Engine Controller
- * Imported & customised from jainalokk/soccer.io src/game/Game.js (MIT License, Copyright (c) 2025 jainalokk)
- * Customized: Single behind-striker camera, dual Shot/Save goal area selection, and overlap-controlled save probability.
+ * SIDEBET Champions Broadcast 3D Penalty Shootout Engine
+ * - ACESFilmic tone mapping + RoomEnvironment PMREM IBL
+ * - Selective GPU UnrealBloomPass (bypassed cleanly on software WebGL with afterDraw pacing)
+ * - Locked single behind-striker camera with FOV micro-zoom, impact shake & 0.35s slow-motion beat
+ * - Overlapping circular Shot/Save goal zones strictly controlling save probability
  */
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { AssetManager } from '../assets/AssetManager';
 import type {
   GoalRegion,
@@ -41,6 +48,9 @@ export class Game {
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private renderer!: THREE.WebGLRenderer;
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
   private level!: Level;
@@ -54,14 +64,14 @@ export class Game {
   private awayTeam: TeamConfig;
 
   private phase: MatchPhase = 'ready';
-  private activeTeamIndex: 0 | 1 = 0; // 0 = Home kicking, 1 = Away kicking
+  private activeTeamIndex: 0 | 1 = 0;
   private activeControlRole: TurnRole = 'shoot';
   private round = 1;
   private kicksTaken: [number, number] = [0, 0];
   private scores: [number, number] = [0, 0];
   private history: ShotRecord[] = [];
 
-  // Arcade 1..100 mode state (preserved from soccer.io)
+  // Arcade 1..100 mode state
   private currentLevel = 1;
   private readonly maxLevel = 100;
   private readonly levelGoalsRequired = 3;
@@ -69,7 +79,7 @@ export class Game {
   private levelGoals = 0;
   private arcadeShotsTaken = 0;
 
-  // Dual goal-region selection & overlap probability state
+  // Dual overlapping circular goal-region state
   private currentShotArea: GoalRegion = { ...DEFAULT_SHOT_REGION };
   private currentSaveArea: GoalRegion = { ...DEFAULT_SAVE_REGION };
   private revealShotArea = true;
@@ -80,28 +90,34 @@ export class Game {
   private shotWillBeSaved = false;
   private shotSaveTriggered = false;
 
-  // Per-shot flags
+  // Per-shot & broadcast motion-graphic state
   private shotResolved = false;
   private ballEnteredGoal = false;
   private goalNetImpacted = false;
   private ballFlightElapsed = 0;
   private lastShotSpeedKmh = 0;
+  private lastHitPost = false;
+  private bannerSeq = 0;
+  private bannerEvent: MatchStateSnapshot['bannerEvent'] = null;
   private countdownSeconds: number | null = null;
   private countdownTimerId: number | null = null;
   private lastOutcome: ShotOutcome | null = null;
-  private statusMessage = 'Select your Shot Zone & hold Space or Shoot!';
+  private statusMessage = 'Position Shot Circle · Hold Space or Shoot';
   private subMessage = 'Best of 5 penalties + Sudden Death';
   private handoffNextPlayerLabel: string | null = null;
   private winnerTeamIndex: 0 | 1 | 'draw' | null = null;
   private winReason: string | null = null;
 
-  // Single locked behind-striker camera angle
-  private readonly fixedCamPos = new THREE.Vector3(0, 3.05, 18.2);
-  private readonly fixedCamLookAt = new THREE.Vector3(0, 1.15, 0);
-  private camTargetPos = new THREE.Vector3(0, 3.05, 18.2);
-  private camLookAtCurrent = new THREE.Vector3(0, 1.15, 0);
-  private camLookAtTarget = new THREE.Vector3(0, 1.15, 0);
+  // Locked single behind-striker camera + subtle FOV micro-zoom + impact shake + slow-mo hit-stop
+  private readonly baseFov = 60;
+  private readonly fixedCamPos = new THREE.Vector3(0, 3.0, 18.1);
+  private readonly fixedCamLookAt = new THREE.Vector3(0, 1.18, 0);
+  private camTargetPos = new THREE.Vector3(0, 3.0, 18.1);
+  private camLookAtCurrent = new THREE.Vector3(0, 1.18, 0);
+  private camLookAtTarget = new THREE.Vector3(0, 1.18, 0);
   private cameraShake = 0;
+  private slowMoFactor = 1.0;
+  private slowMoHoldTimer = 0;
 
   // Pre-allocated raycast helpers for clicking/dragging directly on 3D goal
   private raycaster = new THREE.Raycaster();
@@ -109,12 +125,13 @@ export class Game {
   private goalPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private rayHitPoint = new THREE.Vector3();
 
-  // Particles
+  // Impact & turf particles
   private particles: Particle[] = [];
-  private particleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+  private particleGeo = new THREE.IcosahedronGeometry(0.085, 0);
 
   // Lifecycle & timers
   private rafId: number | null = null;
+  private swTimeoutId: number | null = null;
   private lastFrameTime = performance.now();
   private elapsedTime = 0;
   private activeTimers = new Set<number>();
@@ -122,6 +139,10 @@ export class Game {
 
   private onStateChange?: (snapshot: MatchStateSnapshot) => void;
   private onMatchFinish?: (snapshot: MatchStateSnapshot) => void;
+
+  private container: HTMLElement;
+  private assets: AssetManager;
+  private isSoftwareGl = false;
 
   constructor(options: {
     container: HTMLElement;
@@ -150,12 +171,8 @@ export class Game {
     this.createScene();
     this.initEntities();
     this.setupTurn(false);
-    this.animate();
+    this.scheduleNextFrame();
   }
-
-  private container: HTMLElement;
-  private assets: AssetManager;
-  private isSoftwareGl = false;
 
   private detectSoftwareGl(): boolean {
     try {
@@ -186,7 +203,7 @@ export class Game {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
 
-    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 400);
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, width / height, 0.1, 420);
     this.camera.position.copy(this.fixedCamPos);
     this.camera.lookAt(this.fixedCamLookAt);
 
@@ -197,8 +214,38 @@ export class Game {
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // Configure anisotropy for crisp stadium turf & ball textures
+    this.assets.setMaxAnisotropy(
+      this.isSoftwareGl ? 2 : Math.min(8, this.renderer.capabilities.getMaxAnisotropy()),
+    );
+
+    // Procedural PMREM studio/stadium environment reflections (works cleanly on both GPU & SwiftShader)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envScene = new RoomEnvironment();
+    this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
+    this.scene.environment = this.envRenderTarget.texture;
+    envScene.dispose();
+    pmrem.dispose();
+
+    // Selective GPU post-processing: crisp floodlight, LED board & holographic reticle bloom
+    if (!this.isSoftwareGl) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.composer.setSize(width, height);
+
+      const renderPass = new RenderPass(this.scene, this.camera);
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.36, 0.88);
+      const outputPass = new OutputPass();
+
+      this.composer.addPass(renderPass);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(outputPass);
+    }
 
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
@@ -217,8 +264,16 @@ export class Game {
     const height = Math.max(1, this.container.clientHeight);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
+    this.renderer.setPixelRatio(pr);
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    if (this.composer) {
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(width, height);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.setSize(width, height);
+    }
   }
 
   private initEntities(): void {
@@ -272,6 +327,11 @@ export class Game {
     this.clearCountdownTimer();
     this.activeTimers.forEach((id) => window.clearTimeout(id));
     this.activeTimers.clear();
+  }
+
+  private triggerSlowMo(holdSeconds = 0.34, factor = 0.26): void {
+    this.slowMoFactor = factor;
+    this.slowMoHoldTimer = Math.max(this.slowMoHoldTimer, holdSeconds);
   }
 
   private syncRegionsFromControls(): void {
@@ -357,7 +417,6 @@ export class Game {
     this.handoffNextPlayerLabel = null;
 
     if (this.pendingPassPlayShot) {
-      // Stage 2 of Local 2P Pass & Play: defending player selects Save Zone without seeing shot!
       this.phase = 'ready';
       this.activeControlRole = 'save';
       this.controls.role = 'save';
@@ -369,8 +428,8 @@ export class Game {
 
       const defTeam = this.activeTeamIndex === 0 ? this.awayTeam : this.homeTeam;
       const defLabel = this.activeTeamIndex === 0 ? 'Player 2' : 'Player 1';
-      this.statusMessage = `${defLabel} (${defTeam.shortName}) · Select Save Zone`;
-      this.subMessage = 'Drag on goal or use Arrows, then Lock Save Zone to face the shot!';
+      this.statusMessage = `${defLabel} (${defTeam.shortName}) · Place Save Circle`;
+      this.subMessage = 'Drag on goal or pad, then Lock Save Circle to face the shot';
       this.level.updateGoalZones(this.currentShotArea, this.currentSaveArea, false, true);
       this.assets.playSound('whistle');
       this.emitSnapshot();
@@ -390,9 +449,9 @@ export class Game {
       this.level.updateGoalZones(this.currentShotArea, this.currentSaveArea, true, false);
       this.statusMessage =
         this.activeTeamIndex === 0
-          ? `${this.homeTeam.shortName} (P1) · Select Shot Zone`
-          : `${this.awayTeam.shortName} (P2) · Select Shot Zone`;
-      this.subMessage = 'Position Shot Zone & hold Space / Shoot to strike!';
+          ? `${this.homeTeam.shortName} (P1) · Place Shot Circle`
+          : `${this.awayTeam.shortName} (P2) · Place Shot Circle`;
+      this.subMessage = 'Position Shot Circle & hold Space / Shoot to strike';
       this.assets.playSound('whistle');
       this.emitSnapshot();
     }
@@ -421,10 +480,14 @@ export class Game {
     this.arcadeShotsTaken = 0;
     this.pendingPassPlayShot = null;
     this.lastOutcome = null;
+    this.lastHitPost = false;
+    this.bannerEvent = null;
     this.lastOverlapRatio = null;
     this.lastSaveProbability = null;
     this.winnerTeamIndex = null;
     this.winReason = null;
+    this.slowMoFactor = 1;
+    this.slowMoHoldTimer = 0;
     this.goalkeeper.setDifficulty(this.getAdjustedDifficulty());
     this.setupTurn(false);
   }
@@ -445,11 +508,16 @@ export class Game {
     ]);
   }
 
+  /**
+   * Maintain exact 3:1 aspect ratio (goalWidth 7.32m : goalHeight 2.44m) so the
+   * keeper's Save Zone is always a crisp circle in 3D goal space.
+   */
   private getKeeperZoneRadii(): { rx: number; ry: number } {
     const diff = this.getAdjustedDifficulty();
+    const rx = THREE.MathUtils.lerp(0.20, 0.255, diff / 100);
     return {
-      rx: THREE.MathUtils.lerp(0.28, 0.36, diff / 100),
-      ry: THREE.MathUtils.lerp(0.38, 0.48, diff / 100),
+      rx,
+      ry: rx * 3,
     };
   }
 
@@ -464,10 +532,14 @@ export class Game {
     this.ballEnteredGoal = false;
     this.goalNetImpacted = false;
     this.ballFlightElapsed = 0;
+    this.lastHitPost = false;
+    this.bannerEvent = null;
     this.countdownSeconds = null;
     this.pendingPassPlayShot = null;
     this.lastOverlapRatio = null;
     this.lastSaveProbability = null;
+    this.slowMoFactor = 1.0;
+    this.slowMoHoldTimer = 0;
 
     const { rx: saveRx, ry: saveRy } = this.getKeeperZoneRadii();
     this.controls.resetState(DEFAULT_SHOT_REGION.rx, DEFAULT_SHOT_REGION.ry, saveRx, saveRy);
@@ -499,7 +571,6 @@ export class Game {
       this.revealShotArea = this.activeControlRole === 'shoot';
       this.revealSaveArea = this.activeControlRole === 'save';
     } else {
-      // Local 2-Player mode (single behind-striker camera!)
       if (this.config.local2pStyle === 'simultaneous') {
         this.activeControlRole = 'shoot';
         this.controls.usePrimaryWasd = true;
@@ -557,11 +628,11 @@ export class Game {
       if (this.config.mode === 'local-2p' && this.config.local2pStyle === 'simultaneous') {
         this.statusMessage = `${kickerTeam.shortName} vs ${
           this.activeTeamIndex === 0 ? this.awayTeam.shortName : this.homeTeam.shortName
-        } · Simultaneous Zone Duel`;
+        } · Simultaneous Circle Duel`;
         this.subMessage = 'Striker (Gold): WASD + Space · Keeper (Cyan): Arrow Keys';
       } else {
-        this.statusMessage = `${kickerTeam.name} · Select Shot Zone`;
-        this.subMessage = 'Drag on Goal or Pad · Hold Space / Shoot for power';
+        this.statusMessage = `${kickerTeam.name} · Aim Shot Circle`;
+        this.subMessage = 'Drag on 3D Goal or Pad · Hold Space / Shoot for power';
       }
       this.assets.playSound('whistle');
       this.emitSnapshot();
@@ -569,7 +640,7 @@ export class Game {
   }
 
   private updateCameraForRole(): void {
-    // Always maintain ONE camera angle behind the striker
+    // Always maintain ONE behind-striker perspective
     this.camTargetPos.copy(this.fixedCamPos);
     this.camLookAtTarget.copy(this.fixedCamLookAt);
   }
@@ -582,8 +653,8 @@ export class Game {
     this.revealSaveArea = true;
     this.level.updateGoalZones(this.currentShotArea, this.currentSaveArea, false, true);
     this.countdownSeconds = 4;
-    this.statusMessage = 'Select Your Save Zone!';
-    this.subMessage = 'Drag on Goal or Pad (or Press Space to Lock Save Now)';
+    this.statusMessage = 'Position Your Save Circle';
+    this.subMessage = 'Drag on 3D Goal or Pad · Space locks Save immediately';
     this.assets.playSound('tick');
     this.emitSnapshot();
 
@@ -595,7 +666,7 @@ export class Game {
         return;
       }
       this.countdownSeconds = remaining;
-      this.statusMessage = `Select Save Zone · Shot in ${remaining}...`;
+      this.statusMessage = `Place Save Circle · Shot in ${remaining}`;
       this.assets.playSound('tick');
       this.emitSnapshot();
       this.countdownTimerId = this.scheduleTimer(() => step(remaining - 1), 1000);
@@ -605,10 +676,9 @@ export class Game {
   }
 
   private chooseAiShotArea(diff: number): { shotArea: GoalRegion; power: number } {
-    // Higher difficulty aims sharper toward corners
     const cornerBias = THREE.MathUtils.lerp(0.45, 0.85, diff / 100);
     const x = (Math.random() * 2 - 1) * cornerBias;
-    const y = THREE.MathUtils.clamp((Math.random() * 2 - 1) * 0.72, -0.75, 0.78);
+    const y = THREE.MathUtils.clamp((Math.random() * 2 - 1) * 0.7, -0.72, 0.74);
     const power = THREE.MathUtils.clamp(0.58 + (diff / 100) * 0.34, 0.55, 0.96);
     return {
       shotArea: {
@@ -623,25 +693,23 @@ export class Game {
 
   private chooseAiSaveArea(shotArea: GoalRegion, diff: number): GoalRegion {
     const { rx, ry } = this.getKeeperZoneRadii();
-    // Higher difficulty = higher likelihood of reading near striker's selected shot zone
-    const readAccuracy = THREE.MathUtils.lerp(0.28, 0.86, diff / 100);
+    const readAccuracy = THREE.MathUtils.lerp(0.28, 0.84, diff / 100);
 
     if (Math.random() < readAccuracy) {
-      const jitterScale = (1 - readAccuracy) * 0.75;
+      const jitterScale = (1 - readAccuracy) * 0.78;
       return {
         x: THREE.MathUtils.clamp(shotArea.x + (Math.random() * 2 - 1) * jitterScale, -0.82, 0.82),
-        y: THREE.MathUtils.clamp(shotArea.y + (Math.random() * 2 - 1) * jitterScale * 0.8, -0.7, 0.75),
+        y: THREE.MathUtils.clamp(shotArea.y + (Math.random() * 2 - 1) * jitterScale * 0.78, -0.68, 0.72),
         rx,
         ry,
       };
     }
 
-    // Keeper guesses a different corner/section
-    const oppositeX = shotArea.x >= 0 ? -(0.3 + Math.random() * 0.5) : 0.3 + Math.random() * 0.5;
-    const guessY = (Math.random() * 2 - 1) * 0.68;
+    const oppositeX = shotArea.x >= 0 ? -(0.32 + Math.random() * 0.48) : 0.32 + Math.random() * 0.48;
+    const guessY = (Math.random() * 2 - 1) * 0.65;
     return {
       x: THREE.MathUtils.clamp(oppositeX, -0.82, 0.82),
-      y: THREE.MathUtils.clamp(guessY, -0.7, 0.75),
+      y: THREE.MathUtils.clamp(guessY, -0.68, 0.72),
       rx,
       ry,
     };
@@ -662,10 +730,8 @@ export class Game {
     this.currentSaveArea = { ...saveArea };
 
     if (this.phase === 'countdown') {
-      // Human locked their Save Zone early against AI striker
       this.triggerAiPenaltyKick(this.currentSaveArea);
     } else if (this.phase === 'ready' && this.pendingPassPlayShot) {
-      // Local 2P Pass & Play Stage 2 complete: P2 locked Save Zone -> execute shot!
       const shot = this.pendingPassPlayShot;
       this.pendingPassPlayShot = null;
       this.controls.enabled = false;
@@ -678,7 +744,6 @@ export class Game {
 
     this.currentShotArea = { ...payload.shotArea };
 
-    // Local 2P Pass & Play: lock Striker's shot secretly, then hand off to Defender for Save Zone pick
     if (this.config.mode === 'local-2p' && this.config.local2pStyle === 'pass-and-play') {
       this.pendingPassPlayShot = {
         shotArea: { ...payload.shotArea },
@@ -693,8 +758,8 @@ export class Game {
       const defTeam = this.activeTeamIndex === 0 ? this.awayTeam : this.homeTeam;
       const defLabel = this.activeTeamIndex === 0 ? 'Player 2' : 'Player 1';
       this.handoffNextPlayerLabel = `${defLabel} · ${defTeam.name} (Keeper)`;
-      this.statusMessage = `Shot Locked! Pass Controls to ${defLabel}`;
-      this.subMessage = `${defLabel}: Pick your Save Zone on the goal without peeking!`;
+      this.statusMessage = `Shot Locked · Pass Controls to ${defLabel}`;
+      this.subMessage = `${defLabel}: Position your Save Circle without peeking`;
       this.emitSnapshot();
       return;
     }
@@ -720,16 +785,25 @@ export class Game {
     const { overlapRatio, saveProbability } = calculateGoalRegionOverlap(
       this.currentShotArea,
       this.currentSaveArea,
+      this.level.goalWidth,
+      this.level.goalHeight,
     );
     this.lastOverlapRatio = overlapRatio;
     this.lastSaveProbability = saveProbability;
 
     this.phase = 'running-up';
-    this.statusMessage = 'Striker Running Up!';
-    this.subMessage = `Zone Overlap: ${Math.round(overlapRatio * 100)}% · Save Chance: ${Math.round(saveProbability * 100)}%`;
+    this.statusMessage = 'Run-Up Underway';
+    this.subMessage = `Circle Overlap ${Math.round(overlapRatio * 100)}% · Save Chance ${Math.round(saveProbability * 100)}%`;
     this.emitSnapshot();
 
     this.player.startRunUp(() => {
+      // Turf blade kickup burst at striker strike point
+      this.spawnBurst(
+        new THREE.Vector3(0, 0.12, 11.05),
+        ['#15803D', '#22C55E', '#3F2E21', '#E2E8F0'],
+        14,
+        2.4,
+      );
       this.launchBall(this.currentShotArea, this.currentSaveArea, power, saveProbability);
     });
   }
@@ -745,55 +819,65 @@ export class Game {
     this.shotResolved = false;
     this.shotSaveTriggered = false;
     this.ballEnteredGoal = false;
+    this.lastHitPost = false;
 
-    // Sample landing point inside the selected Shot Zone
-    const normX = shotArea.x + (Math.random() * 2 - 1) * shotArea.rx * 0.42;
-    const normY = shotArea.y + (Math.random() * 2 - 1) * shotArea.ry * 0.42;
+    // Uniform random disk point inside the selected Shot Circle
+    const angle = Math.random() * Math.PI * 2;
+    const rad = Math.sqrt(Math.random()) * 0.44;
+    const normX = shotArea.x + Math.cos(angle) * shotArea.rx * rad;
+    const normY = shotArea.y + Math.sin(angle) * shotArea.ry * rad;
 
     const worldX = normX * (this.level.goalWidth / 2);
     const worldY = Math.max(0.24, ((normY + 1) / 2) * this.level.goalHeight);
 
     const halfW = this.level.goalWidth / 2;
     const isOnTarget =
-      Math.abs(worldX) < halfW - 0.18 &&
+      Math.abs(worldX) < halfW - 0.16 &&
       worldY >= 0.12 &&
-      worldY < this.level.goalHeight - 0.14;
+      worldY < this.level.goalHeight - 0.12;
 
-    // Save probability strictly controlled by shotArea/saveArea overlap on on-target shots
+    // Save probability strictly governed by overlapping circles
     this.shotWillBeSaved = isOnTarget && Math.random() < saveProbability;
 
     this.ball.kickToTarget({ x: worldX, y: worldY }, power);
     this.lastShotSpeedKmh = this.ball.getSpeedKmh();
     this.assets.playSound('kick');
 
-    // Keeper dives cleanly to the center of their selected Save Zone
+    // Keeper dives cleanly into their selected Save Circle
     this.scheduleTimer(() => {
       if (this.phase === 'ball-flight' && !this.shotResolved) {
         this.goalkeeper.diveToGoalRegion(saveArea, this.level.goalWidth, this.level.goalHeight);
       }
-    }, 55);
+    }, 50);
 
     this.emitSnapshot();
   }
 
-  private spawnBurst(pos: THREE.Vector3, colors: string[], count = 26): void {
-    const gradient = this.assets.getToonGradientMap();
+  private spawnBurst(
+    pos: THREE.Vector3,
+    colors: string[],
+    count = 26,
+    speedScale = 4.6,
+  ): void {
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshToonMaterial({
-        color: colors[i % colors.length],
-        gradientMap: gradient,
+      const hex = colors[i % colors.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: 0.65,
+        roughness: 0.35,
       });
       const mesh = new THREE.Mesh(this.particleGeo, mat);
       mesh.position.copy(pos);
-      const speed = 2.5 + Math.random() * 5.5;
+      const speed = (0.45 + Math.random()) * speedScale;
       const angle = Math.random() * Math.PI * 2;
       const vel = new THREE.Vector3(
         Math.cos(angle) * speed,
-        2.5 + Math.random() * 5.0,
+        1.8 + Math.random() * (speedScale * 0.85),
         Math.sin(angle) * speed,
       );
       this.scene.add(mesh);
-      this.particles.push({ mesh, vel, life: 0, maxLife: 0.9 + Math.random() * 0.6 });
+      this.particles.push({ mesh, vel, life: 0, maxLife: 0.75 + Math.random() * 0.55 });
     }
   }
 
@@ -811,35 +895,69 @@ export class Game {
     this.player.playOutcomeReaction(isGoal);
     this.goalkeeper.playOutcomeReaction(outcome === 'saved');
 
-    if (outcome === 'goal') {
-      this.assets.playSound('goal');
-      this.level.triggerCrowdCheer(1.0);
-      const kickingTeam = this.activeTeamIndex === 0 ? this.homeTeam : this.awayTeam;
-      this.spawnBurst(
-        new THREE.Vector3(this.ball.getPosition().x, 1.4, -0.5),
-        [kickingTeam.primaryColor, '#FACC15', '#FFFFFF'],
-        34,
-      );
-    } else if (outcome === 'saved') {
-      this.assets.playSound('save');
-      this.level.triggerCrowdCheer(0.6);
-      this.cameraShake = 0.14;
-      this.spawnBurst(
-        new THREE.Vector3(this.goalkeeper.getPosition().x, 1.1, 0),
-        ['#38BDF8', '#4ADE80', '#FFFFFF'],
-        20,
-      );
-    } else {
-      this.assets.playSound('miss');
-    }
-
     const overlapPct =
       this.lastOverlapRatio !== null ? Math.round(this.lastOverlapRatio * 100) : 0;
     const saveProbPct =
       this.lastSaveProbability !== null ? Math.round(this.lastSaveProbability * 100) : 0;
+    const kickingTeam = this.activeTeamIndex === 0 ? this.homeTeam : this.awayTeam;
+
+    if (outcome === 'goal') {
+      this.assets.playSound('goal');
+      this.level.triggerCrowdCheer(1.15);
+      this.triggerSlowMo(0.32, 0.28);
+      this.cameraShake = 0.11;
+      this.spawnBurst(
+        new THREE.Vector3(this.ball.getPosition().x, 1.35, -0.6),
+        [kickingTeam.primaryColor, '#FACC15', '#FFFFFF'],
+        32,
+        5.2,
+      );
+    } else if (outcome === 'saved') {
+      this.assets.playSound('save');
+      this.level.triggerCrowdCheer(0.75);
+      this.triggerSlowMo(0.36, 0.25);
+      this.cameraShake = 0.16;
+      this.spawnBurst(
+        new THREE.Vector3(this.goalkeeper.getPosition().x, 1.1, 0.1),
+        ['#38BDF8', '#4ADE80', '#FFFFFF'],
+        24,
+        4.4,
+      );
+    } else {
+      this.assets.playSound('miss');
+      if (this.lastHitPost) {
+        this.triggerSlowMo(0.28, 0.34);
+      }
+    }
+
+    const bannerType: 'goal' | 'saved' | 'post' | 'missed' =
+      outcome === 'goal'
+        ? 'goal'
+        : outcome === 'saved'
+        ? 'saved'
+        : this.lastHitPost
+        ? 'post'
+        : 'missed';
+
+    const headline =
+      bannerType === 'goal'
+        ? `${kickingTeam.shortName} GOAL!`
+        : bannerType === 'saved'
+        ? 'WORLD-CLASS SAVE!'
+        : bannerType === 'post'
+        ? 'OFF THE WOODWORK!'
+        : 'OFF TARGET!';
+
+    this.bannerEvent = {
+      id: ++this.bannerSeq,
+      type: bannerType,
+      headline,
+      subline: `${this.lastShotSpeedKmh} KM/H · ${overlapPct}% CIRCLE OVERLAP (${saveProbPct}% SAVE PROB)`,
+      shotSpeedKmh: this.lastShotSpeedKmh,
+      overlapPct,
+    };
 
     // Record kick & update scores
-    const kickingTeam = this.activeTeamIndex === 0 ? this.homeTeam : this.awayTeam;
     if (this.config.mode === 'arcade-shoot' || this.config.mode === 'arcade-save') {
       this.arcadeShotsTaken += 1;
       const playerSucceeded =
@@ -863,20 +981,11 @@ export class Game {
         saveProbPct,
       });
 
-      this.statusMessage =
-        outcome === 'goal'
-          ? this.config.mode === 'arcade-save'
-            ? 'BEATEN! AI SCORES'
-            : 'GOAL!'
-          : outcome === 'saved'
-          ? this.config.mode === 'arcade-save'
-            ? 'WHAT A SAVE!'
-            : 'SAVED BY KEEPER!'
-          : 'OFF TARGET!';
-      this.subMessage = `${this.lastShotSpeedKmh} km/h · Overlap ${overlapPct}% (${saveProbPct}% save chance) · Lv ${this.currentLevel}`;
+      this.statusMessage = headline;
+      this.subMessage = `${this.lastShotSpeedKmh} km/h · Overlap ${overlapPct}% · Lv ${this.currentLevel}`;
       this.emitSnapshot();
 
-      this.scheduleTimer(() => this.advanceArcadeState(), 2100);
+      this.scheduleTimer(() => this.advanceArcadeState(), 2200);
       return;
     }
 
@@ -897,16 +1006,11 @@ export class Game {
       saveProbPct,
     });
 
-    this.statusMessage =
-      outcome === 'goal'
-        ? `${kickingTeam.shortName} SCORES!`
-        : outcome === 'saved'
-        ? 'SAVED!'
-        : 'MISSED!';
-    this.subMessage = `${this.homeTeam.shortName} ${this.scores[0]} - ${this.scores[1]} ${this.awayTeam.shortName} · Overlap ${overlapPct}% (${saveProbPct}% save prob)`;
+    this.statusMessage = headline;
+    this.subMessage = `${this.homeTeam.shortName} ${this.scores[0]} - ${this.scores[1]} ${this.awayTeam.shortName} · Overlap ${overlapPct}% (${saveProbPct}% save)`;
     this.emitSnapshot();
 
-    this.scheduleTimer(() => this.advanceShootoutState(), 2100);
+    this.scheduleTimer(() => this.advanceShootoutState(), 2200);
   }
 
   private advanceArcadeState(): void {
@@ -936,7 +1040,6 @@ export class Game {
     const [k0, k1] = this.kicksTaken;
     const [s0, s1] = this.scores;
 
-    // 1. Best-of-5 early clinch check
     if (this.round <= 5) {
       const rem0 = 5 - k0;
       const rem1 = 5 - k1;
@@ -948,7 +1051,6 @@ export class Game {
         this.finishMatch(1, `${this.awayTeam.name} wins ${s1}-${s0} with an insurmountable lead!`);
         return;
       }
-      // End of round 5 with winner
       if (k0 === 5 && k1 === 5 && s0 !== s1) {
         const winner: 0 | 1 = s0 > s1 ? 0 : 1;
         const winTeam = winner === 0 ? this.homeTeam : this.awayTeam;
@@ -956,7 +1058,6 @@ export class Game {
         return;
       }
     } else {
-      // 2. Sudden death check (only resolve after both teams took equal kicks in SD round)
       if (k0 === k1 && s0 !== s1) {
         const winner: 0 | 1 = s0 > s1 ? 0 : 1;
         const winTeam = winner === 0 ? this.homeTeam : this.awayTeam;
@@ -968,7 +1069,6 @@ export class Game {
       }
     }
 
-    // Advance turn
     if (this.activeTeamIndex === 0) {
       this.activeTeamIndex = 1;
     } else {
@@ -988,43 +1088,71 @@ export class Game {
       winnerIndex === 0 ? `${this.homeTeam.name} Wins!` : `${this.awayTeam.name} Wins!`;
     this.subMessage = reason;
     this.assets.playSound('win');
-    this.level.triggerCrowdCheer(1.3);
+    this.level.triggerCrowdCheer(1.4);
     this.emitSnapshot();
     this.onMatchFinish?.(this.getSnapshot());
   }
 
+  private scheduleNextFrame(): void {
+    if (this.disposed) return;
+    if (this.isSoftwareGl) {
+      // Yield cleanly after each software-WebGL paint so UI/touch remains responsive
+      this.rafId = requestAnimationFrame(() => {
+        if (this.disposed) return;
+        this.swTimeoutId = window.setTimeout(this.animate, 0);
+      });
+    } else {
+      this.rafId = requestAnimationFrame(this.animate);
+    }
+  }
+
   private animate = (): void => {
     if (this.disposed) return;
-    this.rafId = requestAnimationFrame(this.animate);
 
     const now = performance.now();
-    const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+    const rawDt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
-    this.elapsedTime += dt;
 
-    this.updateScene(dt);
-    this.renderer.render(this.scene, this.camera);
+    // Slow-motion impact beat damping
+    if (this.slowMoHoldTimer > 0) {
+      this.slowMoHoldTimer = Math.max(0, this.slowMoHoldTimer - rawDt);
+    } else {
+      this.slowMoFactor = THREE.MathUtils.damp(this.slowMoFactor, 1.0, 5.5, rawDt);
+    }
+
+    const simDt = rawDt * this.slowMoFactor;
+    this.elapsedTime += simDt;
+
+    this.updateScene(simDt, rawDt);
+
+    if (this.composer && !this.isSoftwareGl) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+
+    this.scheduleNextFrame();
   };
 
-  private updateScene(dt: number): void {
-    this.level.update(dt, this.elapsedTime);
-    this.player.update(dt);
-    this.goalkeeper.update(dt);
+  private updateScene(simDt: number, rawDt: number): void {
+    this.level.update(simDt, this.elapsedTime);
+    this.player.update(simDt);
+    this.goalkeeper.update(simDt);
 
     if (this.phase === 'ball-flight') {
-      this.ballFlightElapsed += dt;
+      this.ballFlightElapsed += simDt;
 
-      const hitNet = this.ball.update(dt, this.level.getGoalBounds(), this.ballEnteredGoal);
+      const hitNet = this.ball.update(simDt, this.level.getGoalBounds(), this.ballEnteredGoal);
       if (hitNet && !this.goalNetImpacted) {
         this.goalNetImpacted = true;
-        this.level.triggerNetRipple(this.ball.getPosition().x, this.ball.getPosition().y, 0.72);
+        this.level.triggerNetRipple(this.ball.getPosition().x, this.ball.getPosition().y, 0.78);
       }
 
       if (!this.shotResolved) {
         const ballPos = this.ball.getPosition();
 
-        // 1. Overlap-determined save right as ball approaches goal line
-        if (this.shotWillBeSaved && !this.shotSaveTriggered && ballPos.z <= 0.45) {
+        // 1. Overlapping-circle-determined save as ball meets goal line
+        if (this.shotWillBeSaved && !this.shotSaveTriggered && ballPos.z <= 0.48) {
           this.shotSaveTriggered = true;
           this.ball.velocity.z = Math.abs(this.ball.velocity.z) * 0.42 + 4.0;
           this.ball.velocity.x += (ballPos.x >= this.goalkeeper.getPosition().x ? 1 : -1) * 4.2;
@@ -1033,7 +1161,7 @@ export class Game {
           return;
         }
 
-        // 2. Swept goal-line crossing & post/crossbar collision check
+        // 2. Swept goal-line crossing & brushed-aluminum post/crossbar collision
         const crossCheck = checkGoalLineCross(
           this.ball.previousPosition,
           { x: ballPos.x, y: ballPos.y, z: ballPos.z },
@@ -1042,8 +1170,16 @@ export class Game {
         );
 
         if (crossCheck.hitPost || crossCheck.hitCrossbar) {
+          this.lastHitPost = true;
           this.assets.playSound('post');
-          this.cameraShake = 0.18;
+          this.cameraShake = 0.22;
+          this.triggerSlowMo(0.24, 0.32);
+          this.spawnBurst(
+            new THREE.Vector3(crossCheck.crossX, crossCheck.crossY, 0.1),
+            ['#FFFFFF', '#FDE047', '#94A3B8'],
+            18,
+            4.5,
+          );
           this.ball.velocity.z = Math.abs(this.ball.velocity.z) * 0.55;
           if (crossCheck.hitPost) {
             this.ball.velocity.x = -this.ball.velocity.x * 0.65;
@@ -1054,7 +1190,7 @@ export class Game {
           this.ball.mesh.position.z = Math.max(this.ball.mesh.position.z, 0.25);
         } else if (crossCheck.crossed) {
           this.ballEnteredGoal = true;
-          this.level.triggerNetRipple(crossCheck.crossX, crossCheck.crossY, 0.75);
+          this.level.triggerNetRipple(crossCheck.crossX, crossCheck.crossY, 0.85);
           this.resolveShot('goal');
           return;
         }
@@ -1070,17 +1206,17 @@ export class Game {
         }
       }
     } else {
-      this.ball.update(dt, this.level.getGoalBounds(), this.ballEnteredGoal);
+      this.ball.update(simDt, this.level.getGoalBounds(), this.ballEnteredGoal);
     }
 
-    // Update confetti/spark particles
+    // Update radial impact / turf / confetti particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
-      p.life += dt;
-      p.vel.y -= 11 * dt;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      p.mesh.rotation.x += dt * 7;
-      p.mesh.rotation.y += dt * 6;
+      p.life += simDt;
+      p.vel.y -= 11.5 * simDt;
+      p.mesh.position.addScaledVector(p.vel, simDt);
+      p.mesh.rotation.x += simDt * 8;
+      p.mesh.rotation.y += simDt * 7;
       const scale = Math.max(0, 1 - p.life / p.maxLife);
       p.mesh.scale.setScalar(scale);
       if (p.life >= p.maxLife) {
@@ -1090,12 +1226,49 @@ export class Game {
       }
     }
 
-    // Smooth camera lerp on the single behind-striker perspective + subtle shake on impact
-    const lerpAlpha = Math.min(1, dt * 6.5);
-    this.camera.position.lerp(this.camTargetPos, lerpAlpha);
-    this.camLookAtCurrent.lerp(this.camLookAtTarget, lerpAlpha);
+    // Locked behind-striker broadcast camera with FOV micro-zoom & subtle strike push
+    const isAction =
+      this.phase === 'running-up' ||
+      this.phase === 'ball-flight' ||
+      this.phase === 'shot-result';
+
+    const targetFov =
+      this.phase === 'ball-flight'
+        ? 51.5
+        : this.phase === 'shot-result'
+        ? 52.5
+        : this.phase === 'running-up'
+        ? 55.5
+        : this.baseFov;
+
+    const nextFov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5.5, rawDt);
+    if (Math.abs(nextFov - this.camera.fov) > 0.01) {
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    const ballX = this.ball.getPosition().x;
+    this.camTargetPos.set(
+      this.fixedCamPos.x + (isAction ? THREE.MathUtils.clamp(ballX * 0.08, -0.45, 0.45) : 0),
+      this.fixedCamPos.y + (this.phase === 'ball-flight' ? -0.14 : 0),
+      this.fixedCamPos.z + (this.phase === 'ball-flight' || this.phase === 'shot-result' ? -1.15 : this.phase === 'running-up' ? -0.55 : 0),
+    );
+    this.camLookAtTarget.set(
+      this.fixedCamLookAt.x + (isAction ? THREE.MathUtils.clamp(ballX * 0.14, -0.75, 0.75) : 0),
+      this.fixedCamLookAt.y,
+      this.fixedCamLookAt.z,
+    );
+
+    this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.camTargetPos.x, 6.2, rawDt);
+    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, this.camTargetPos.y, 6.2, rawDt);
+    this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, this.camTargetPos.z, 6.2, rawDt);
+
+    this.camLookAtCurrent.x = THREE.MathUtils.damp(this.camLookAtCurrent.x, this.camLookAtTarget.x, 7.0, rawDt);
+    this.camLookAtCurrent.y = THREE.MathUtils.damp(this.camLookAtCurrent.y, this.camLookAtTarget.y, 7.0, rawDt);
+    this.camLookAtCurrent.z = THREE.MathUtils.damp(this.camLookAtCurrent.z, this.camLookAtTarget.z, 7.0, rawDt);
+
     if (this.cameraShake > 0.002) {
-      this.cameraShake *= Math.pow(0.02, dt);
+      this.cameraShake *= Math.pow(0.015, rawDt);
       this.camera.position.x += (Math.random() - 0.5) * this.cameraShake;
       this.camera.position.y += (Math.random() - 0.5) * this.cameraShake;
     }
@@ -1131,6 +1304,9 @@ export class Game {
       lastSaveProbability: this.lastSaveProbability,
       countdownSeconds: this.countdownSeconds,
       lastOutcome: this.lastOutcome,
+      lastShotSpeedKmh: this.lastShotSpeedKmh,
+      lastHitPost: this.lastHitPost,
+      bannerEvent: this.bannerEvent ? { ...this.bannerEvent } : null,
       statusMessage: this.statusMessage,
       subMessage: this.subMessage,
       handoffNextPlayerLabel: this.handoffNextPlayerLabel,
@@ -1150,6 +1326,10 @@ export class Game {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    if (this.swTimeoutId !== null) {
+      window.clearTimeout(this.swTimeoutId);
+      this.swTimeoutId = null;
+    }
     this.clearAllTimers();
     this.controls.dispose();
     this.resizeObserver?.disconnect();
@@ -1166,6 +1346,16 @@ export class Game {
     this.goalkeeper.dispose();
     this.ball.dispose();
     this.level.dispose();
+
+    if (this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+    }
+    this.bloomPass = null;
+    if (this.envRenderTarget) {
+      this.envRenderTarget.dispose();
+      this.envRenderTarget = null;
+    }
 
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);

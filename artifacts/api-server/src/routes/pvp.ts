@@ -9,6 +9,11 @@ import {
 } from "../lib/privy-auth";
 import { recordBet } from "../lib/record-bet";
 import {
+  creditUserBalanceUsd,
+  debitUserBalanceUsd,
+  getUserBalanceUsd,
+} from "../lib/balance-ledger";
+import {
   creditBought,
   debitPlayable,
   getKtkEconomy,
@@ -1183,6 +1188,18 @@ async function handlePenaltySettle(req: any, res: any) {
   }
 }
 
+type PvpStakeEscrow = {
+  matchKey: string;
+  privyUserId: string;
+  game: "pool" | "wheel" | "penalty";
+  stakeUsd: number;
+  cryptoType: string;
+  cryptoAmount: number;
+  status: "open" | "settled";
+  createdAt: string;
+  settledAt?: string;
+};
+
 type AutoPvpSettlement = {
   id: string;
   matchKey: string;
@@ -1199,6 +1216,31 @@ type AutoPvpSettlement = {
 
 const PVP_DATA_DIR = path.resolve(process.cwd(), ".data");
 const PVP_SETTLEMENTS_FILE = path.join(PVP_DATA_DIR, "sidebet_pvp_settlements.json");
+const PVP_STAKES_FILE = path.join(PVP_DATA_DIR, "sidebet_pvp_stakes.json");
+
+function loadPvpStakes(): PvpStakeEscrow[] {
+  try {
+    if (fs.existsSync(PVP_STAKES_FILE)) {
+      const raw = fs.readFileSync(PVP_STAKES_FILE, "utf-8");
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch (err) {
+    console.warn("Failed to read sidebet_pvp_stakes.json:", err);
+  }
+  return [];
+}
+
+function savePvpStakes(items: PvpStakeEscrow[]) {
+  try {
+    if (!fs.existsSync(PVP_DATA_DIR)) {
+      fs.mkdirSync(PVP_DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(PVP_STAKES_FILE, JSON.stringify(items.slice(0, 500), null, 2), "utf-8");
+  } catch (err) {
+    console.warn("Failed to save sidebet_pvp_stakes.json:", err);
+  }
+}
 
 function loadPvpSettlements(): AutoPvpSettlement[] {
   try {
@@ -1224,9 +1266,78 @@ function savePvpSettlements(items: AutoPvpSettlement[]) {
   }
 }
 
+const pvpStakes: PvpStakeEscrow[] = loadPvpStakes();
 const pvpSettlements: AutoPvpSettlement[] = loadPvpSettlements();
 
-// Automated PvP bet settlement ledger (instant automatic settlement on match finish)
+// Lock a PvP stake in server escrow and atomically debit persistent USD balance
+router.post("/pvp/stake", async (req, res) => {
+  try {
+    const identity = await authenticateRequest(req);
+    const { matchKey: rawKey, game, stakeUsd: rawStake, cryptoType, cryptoAmount } = req.body ?? {};
+
+    if (game !== "pool" && game !== "wheel" && game !== "penalty") {
+      return res.status(400).json({ error: "game must be 'pool', 'wheel', or 'penalty'" });
+    }
+
+    const stakeUsd = Number(Number(rawStake).toFixed(2));
+    if (!Number.isFinite(stakeUsd) || stakeUsd <= 0 || stakeUsd > 10000) {
+      return res.status(400).json({ error: "stakeUsd must be between $0.01 and $10,000" });
+    }
+
+    const cleanKey =
+      typeof rawKey === "string" && rawKey.trim().length > 0
+        ? rawKey.trim().slice(0, 96)
+        : `pvp_${game}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const existingEscrow = pvpStakes.find(
+      (s) => s.matchKey === cleanKey && s.privyUserId === identity.privyUserId
+    );
+    if (existingEscrow) {
+      return res.json({
+        success: true,
+        matchKey: existingEscrow.matchKey,
+        stakeUsd: existingEscrow.stakeUsd,
+        balanceUsd: getUserBalanceUsd(identity.privyUserId),
+        deduplicated: true,
+      });
+    }
+
+    const debit = debitUserBalanceUsd(identity.privyUserId, stakeUsd);
+    if (!debit.ok) {
+      return res.status(400).json({
+        error: `Insufficient balance ($${debit.balanceUsd.toFixed(2)} available, $${stakeUsd.toFixed(2)} required).`,
+        balanceUsd: debit.balanceUsd,
+      });
+    }
+
+    const escrow: PvpStakeEscrow = {
+      matchKey: cleanKey,
+      privyUserId: identity.privyUserId,
+      game,
+      stakeUsd,
+      cryptoType: typeof cryptoType === "string" && cryptoType.trim() ? cryptoType.trim().slice(0, 12) : "SOL",
+      cryptoAmount: Math.max(0, Number(cryptoAmount) || 0),
+      status: "open",
+      createdAt: new Date().toISOString(),
+    };
+
+    pvpStakes.unshift(escrow);
+    savePvpStakes(pvpStakes);
+
+    return res.status(201).json({
+      success: true,
+      matchKey: escrow.matchKey,
+      stakeUsd: escrow.stakeUsd,
+      balanceUsd: debit.balanceUsd,
+    });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    return res.status(500).json({ error: "Failed to lock PvP stake" });
+  }
+});
+
+// Automated PvP bet settlement ledger (authoritative escrow payout + balance sync)
 router.post("/pvp/auto-settle", async (req, res) => {
   try {
     const identity = await authenticateRequest(req);
@@ -1239,31 +1350,69 @@ router.post("/pvp/auto-settle", async (req, res) => {
       return res.status(400).json({ error: "game must be 'pool', 'wheel', or 'penalty'" });
     }
 
+    const cleanKey = matchKey.trim();
     const existing = pvpSettlements.find(
-      (s) => s.matchKey === matchKey.trim() && s.privyUserId === identity.privyUserId
+      (s) => s.matchKey === cleanKey && s.privyUserId === identity.privyUserId
     );
     if (existing) {
-      return res.json({ success: true, settlement: existing, deduplicated: true });
+      return res.json({
+        success: true,
+        settlement: existing,
+        balanceUsd: getUserBalanceUsd(identity.privyUserId),
+        deduplicated: true,
+      });
+    }
+
+    const escrow = pvpStakes.find(
+      (s) => s.matchKey === cleanKey && s.privyUserId === identity.privyUserId && s.game === game
+    );
+
+    const didWin = Boolean(won);
+    let effectiveStakeUsd = Math.max(0, Number(stakeUsd) || 0);
+    let effectivePayoutUsd = Math.max(0, Number(payoutUsd) || 0);
+    let effectiveRakeUsd = Math.max(0, Number(rakeUsd) || 0);
+    let effectiveCryptoType = typeof cryptoType === "string" ? cryptoType : "SOL";
+    let effectiveCryptoAmount = Math.max(0, Number(cryptoAmount) || 0);
+    let balanceUsd = getUserBalanceUsd(identity.privyUserId);
+
+    if (escrow && escrow.status === "open") {
+      effectiveStakeUsd = escrow.stakeUsd;
+      effectiveCryptoType = escrow.cryptoType;
+      effectiveCryptoAmount = escrow.cryptoAmount;
+      effectivePayoutUsd = didWin ? Number((effectiveStakeUsd * 2 * 0.96).toFixed(2)) : 0;
+      effectiveRakeUsd = Number(Math.max(0, effectiveStakeUsd * 2 - effectivePayoutUsd).toFixed(2));
+      escrow.status = "settled";
+      escrow.settledAt = new Date().toISOString();
+      savePvpStakes(pvpStakes);
+
+      if (didWin && effectivePayoutUsd > 0) {
+        balanceUsd = creditUserBalanceUsd(identity.privyUserId, effectivePayoutUsd);
+      }
     }
 
     const entry: AutoPvpSettlement = {
       id: `pvps_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      matchKey: matchKey.trim(),
+      matchKey: cleanKey,
       privyUserId: identity.privyUserId,
       game,
-      stakeUsd: Math.max(0, Number(stakeUsd) || 0),
-      cryptoType: typeof cryptoType === "string" ? cryptoType : "SOL",
-      cryptoAmount: Math.max(0, Number(cryptoAmount) || 0),
-      won: Boolean(won),
-      payoutUsd: Math.max(0, Number(payoutUsd) || 0),
-      rakeUsd: Math.max(0, Number(rakeUsd) || 0),
+      stakeUsd: effectiveStakeUsd,
+      cryptoType: effectiveCryptoType,
+      cryptoAmount: effectiveCryptoAmount,
+      won: didWin,
+      payoutUsd: effectivePayoutUsd,
+      rakeUsd: effectiveRakeUsd,
       settledAt: new Date().toISOString(),
     };
 
     pvpSettlements.unshift(entry);
     savePvpSettlements(pvpSettlements);
 
-    return res.status(201).json({ success: true, settlement: entry });
+    return res.status(201).json({
+      success: true,
+      settlement: entry,
+      balanceUsd,
+      escrowVerified: Boolean(escrow),
+    });
   } catch (error) {
     if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
     if (error instanceof AuthError) return res.status(401).json({ error: error.message });

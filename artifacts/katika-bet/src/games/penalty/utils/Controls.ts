@@ -13,8 +13,9 @@ export interface ShootPayload {
   power: number;
 }
 
-export const DEFAULT_SHOT_REGION: GoalRegion = { x: 0, y: 0.12, rx: 0.26, ry: 0.36 };
-export const DEFAULT_SAVE_REGION: GoalRegion = { x: 0, y: 0.12, rx: 0.32, ry: 0.42 };
+// Aspect-matched (goalWidth 7.32m : goalHeight 2.44m = 3:1) so both zones form crisp true circles
+export const DEFAULT_SHOT_REGION: GoalRegion = { x: 0, y: 0.08, rx: 0.18, ry: 0.54 };
+export const DEFAULT_SAVE_REGION: GoalRegion = { x: 0, y: 0.08, rx: 0.23, ry: 0.69 };
 
 function clampZoneCenter(val: number, halfSpan: number, minEdge: number, maxEdge: number): number {
   return Math.max(minEdge + halfSpan * 0.35, Math.min(maxEdge - halfSpan * 0.35, val));
@@ -23,7 +24,7 @@ function clampZoneCenter(val: number, halfSpan: number, minEdge: number, maxEdge
 export class Controls {
   private keys: Record<string, boolean> = {};
 
-  public direction: Vec2 = { x: 0, y: 0.12 };
+  public direction: Vec2 = { x: 0, y: 0.08 };
   public shotArea: GoalRegion = { ...DEFAULT_SHOT_REGION };
   public saveArea: GoalRegion = { ...DEFAULT_SAVE_REGION };
 

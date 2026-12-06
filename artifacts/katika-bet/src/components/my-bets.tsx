@@ -11,7 +11,7 @@ import { SOLANA_CLUSTER_NAME } from '@/main';
 type AutoPvpSettlement = {
   id: string;
   matchKey: string;
-  game: 'pool' | 'wheel';
+  game: 'pool' | 'wheel' | 'penalty';
   stakeUsd: number;
   cryptoType: string;
   cryptoAmount: number;
@@ -277,7 +277,10 @@ export function MyBets() {
 
         {pvpSettlements.length === 0 ? (
           <p className="text-xs text-slate-400">
-            No settled PvP matches yet. Play <Link href="/games/pool" className="text-[#4ade80] hover:underline">8-Ball Pool</Link> or <Link href="/games/wheel" className="text-[#FACC15] hover:underline">Wheel of Fortune</Link>—winnings settle automatically into your balance.
+            No settled PvP matches yet. Play{' '}
+            <Link href="/games/penalty" className="text-[#4ade80] hover:underline">Penalty Shootout</Link>,{' '}
+            <Link href="/games/pool" className="text-[#4ade80] hover:underline">8-Ball Pool</Link>, or{' '}
+            <Link href="/games/wheel" className="text-[#FACC15] hover:underline">Wheel of Fortune</Link>—winnings settle automatically into your balance.
           </p>
         ) : (
           <div className="space-y-2">
@@ -288,7 +291,11 @@ export function MyBets() {
               >
                 <div>
                   <span className="font-bold text-white">
-                    {s.game === 'pool' ? '8-Ball Pool' : 'Wheel of Fortune'}
+                    {s.game === 'penalty'
+                      ? 'Penalty Shootout'
+                      : s.game === 'pool'
+                      ? '8-Ball Pool'
+                      : 'Wheel of Fortune'}
                   </span>
                   <span className="block text-[10px] text-slate-400">
                     Stake: ${s.stakeUsd.toFixed(2)} ({s.cryptoAmount} {s.cryptoType})
