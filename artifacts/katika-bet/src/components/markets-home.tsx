@@ -41,6 +41,7 @@ import {
 import { useKyc } from '@/lib/kyc';
 import { useSearch } from 'wouter';
 import { AdminResolveModal } from '@/components/admin-resolve-modal';
+import { WalletAuthButton } from '@/components/wallet-auth';
 
 const QUICK_STAKE_CHIPS = [0.05, 0.1, 0.25, 0.5, 1] as const;
 
@@ -411,29 +412,29 @@ export function MarketsHome({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                if (!authenticated) {
-                  void login();
-                  return;
-                }
-                setShowCreate(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-full bg-[#22c55e] hover:bg-[#16a34a] px-5 py-2.5 text-xs font-bold text-black shadow-[0_0_20px_rgba(34,197,94,0.28)] transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
-            >
-              <Plus size={14} />
-              <span>Create Market</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAdmin(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#121820] hover:bg-[#18212b] px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:text-white transition-all whitespace-nowrap shrink-0"
-              title="Admin Market Settlement"
-            >
-              <ShieldCheck size={14} className="text-[#4ade80]" />
-              <span>Settle</span>
-            </button>
+            {!authenticated ? (
+              <WalletAuthButton variant="inline" showEmailFallback />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(true)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#22c55e] hover:bg-[#16a34a] px-5 py-2.5 text-xs font-bold text-black shadow-[0_0_20px_rgba(34,197,94,0.28)] transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+                >
+                  <Plus size={14} />
+                  <span>Create Market</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAdmin(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#121820] hover:bg-[#18212b] px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:text-white transition-all whitespace-nowrap shrink-0"
+                  title="Admin Market Settlement"
+                >
+                  <ShieldCheck size={14} className="text-[#4ade80]" />
+                  <span>Settle</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       ) : (
@@ -459,27 +460,27 @@ export function MarketsHome({
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button
-                onClick={() => {
-                  if (!authenticated) {
-                    void login();
-                    return;
-                  }
-                  setShowCreate(true);
-                }}
-                className="inline-flex items-center gap-2 rounded-full bg-[#22c55e] hover:bg-[#16a34a] px-5 py-2.5 text-xs font-bold text-black shadow-[0_0_20px_rgba(34,197,94,0.3)] transition-all hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <Plus size={14} />
-                <span>Create Market</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAdmin(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#121820] hover:bg-[#18212b] px-4 py-2.5 text-xs font-semibold text-slate-300 hover:text-white transition-all"
-              >
-                <ShieldCheck size={14} className="text-[#4ade80]" />
-                <span>Admin Settle</span>
-              </button>
+              {!authenticated ? (
+                <WalletAuthButton variant="inline" showEmailFallback />
+              ) : (
+                <>
+                  <button
+                    onClick={() => setShowCreate(true)}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#22c55e] hover:bg-[#16a34a] px-5 py-2.5 text-xs font-bold text-black shadow-[0_0_20px_rgba(34,197,94,0.3)] transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <Plus size={14} />
+                    <span>Create Market</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdmin(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#121820] hover:bg-[#18212b] px-4 py-2.5 text-xs font-semibold text-slate-300 hover:text-white transition-all"
+                  >
+                    <ShieldCheck size={14} className="text-[#4ade80]" />
+                    <span>Admin Settle</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

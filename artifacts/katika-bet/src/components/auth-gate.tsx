@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { usePrivy } from '@privy-io/react-auth';
 import { KatikaLogo } from '@/components/katika-logo';
+import { WalletAuthButton } from '@/components/wallet-auth';
+import { useSidebetAuth } from '@/lib/auth';
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
-  const { ready, authenticated, login } = usePrivy();
+  const { ready, authenticated } = useSidebetAuth();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
 
   if (!ready) {
@@ -13,30 +14,31 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (authenticated) return <>{children}</>;
 
   return (
-    <div className="px-6 pt-16 text-center">
+    <div className="mx-auto max-w-sm px-6 pt-16 text-center">
       <div className="mx-auto mb-6 flex justify-center">
         <KatikaLogo className="h-12 w-12" />
       </div>
-      <p className="font-mono-custom text-[11px] tracking-[0.2em] text-blue-400">SIDEBET</p>
+      <p className="font-mono-custom text-[11px] tracking-[0.2em] text-[#4ade80]">SIDEBET</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
         {mode === 'signin' ? 'Welcome back' : 'Create account'}
       </h1>
       <p className="mt-2 text-sm text-slate-400">
         {mode === 'signin'
-          ? 'Sign in with Google, email, or wallet to start trading.'
-          : 'Create an account to create and trade on prediction markets.'}
+          ? 'Sign in with Telegram or Google to start trading markets and PvP.'
+          : 'Create your SIDEBET account with Telegram or Google — Solana & EVM wallets included.'}
       </p>
-      <button
-        type="button"
-        onClick={() => void login()}
-        className="mt-8 w-full rounded-xl bg-blue-500 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-600 active:scale-[0.98]"
-      >
-        {mode === 'signin' ? 'Sign in' : 'Create account'}
-      </button>
+
+      <WalletAuthButton
+        variant="stacked"
+        mode={mode}
+        showEmailFallback
+        className="mt-8"
+      />
+
       <button
         type="button"
         onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-        className="mt-4 w-full text-center text-sm text-slate-400 hover:text-slate-200"
+        className="mt-5 w-full text-center text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
       >
         {mode === 'signin' ? 'No account? Create one' : 'Already have an account? Sign in'}
       </button>

@@ -16,6 +16,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
+import { WalletAuthButton } from '@/components/wallet-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useUserWalletBalance } from '@/lib/balance';
 import { useKyc } from '@/lib/kyc';
@@ -1030,15 +1031,9 @@ export function PenaltyShootoutPage() {
             {wagerMode === 'pvp' && (
               <div className="space-y-3 rounded-2xl border border-white/[0.07] bg-[#070B12] p-3.5">
                 {!authenticated && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FACC15]/30 bg-[#19160B] px-3 py-2 text-[11px]">
-                    <span className="text-amber-200">Sign in to lock server PvP stakes</span>
-                    <button
-                      type="button"
-                      onClick={() => login()}
-                      className="rounded-lg bg-[#FACC15] px-2.5 py-1 text-[10px] font-black text-black"
-                    >
-                      Sign In
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FACC15]/30 bg-[#19160B] px-3 py-2.5 text-[11px]">
+                    <span className="text-amber-200 font-medium">Sign in to lock server PvP stakes</span>
+                    <WalletAuthButton compact hideAddress />
                   </div>
                 )}
 

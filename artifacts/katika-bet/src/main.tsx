@@ -5,6 +5,7 @@ import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ServerSessionSync } from '@/components/server-session';
+import { SidebetAuthProvider } from '@/lib/auth';
 import { base, mainnet, arbitrum, polygon } from '@/lib/mainnet-chains';
 
 import './index.css';
@@ -46,7 +47,11 @@ createRoot(document.getElementById('root')!).render(
     <PrivyProvider
       appId={privyAppId}
       config={{
-        loginMethods: ['email', 'google'],
+        loginMethods: ['telegram', 'google', 'email'],
+        loginMethodsAndOrder: {
+          primary: ['telegram', 'google'],
+          overflow: ['email'],
+        },
         appearance: {
           theme: 'dark',
           accentColor: '#22C55E',
@@ -64,9 +69,11 @@ createRoot(document.getElementById('root')!).render(
         },
       }}
     >
-      <ServerSessionSync>
-        <App />
-      </ServerSessionSync>
+      <SidebetAuthProvider>
+        <ServerSessionSync>
+          <App />
+        </ServerSessionSync>
+      </SidebetAuthProvider>
     </PrivyProvider>
   </ErrorBoundary>,
 );

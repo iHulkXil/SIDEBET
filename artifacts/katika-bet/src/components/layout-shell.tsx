@@ -21,6 +21,7 @@ import { useWallets } from '@privy-io/react-auth/solana';
 import { WalletAuthButton } from '@/components/wallet-auth';
 import { SidebetLogo } from '@/components/katika-logo';
 import { NotificationsMenu } from '@/components/notifications-menu';
+import { useSidebetAuth } from '@/lib/auth';
 import { useUserAvatar } from '@/lib/avatar';
 import { useUserWalletBalance } from '@/lib/balance';
 import { useKyc } from '@/lib/kyc';
@@ -135,7 +136,8 @@ function DepositAddressModal({
 
 export function LayoutShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  const { authenticated, login, user } = usePrivy();
+  const { authenticated, user } = usePrivy();
+  const { openAuthModal } = useSidebetAuth();
   const { wallets: solWallets } = useWallets();
   const { wallets: evmWallets } = useEvmWallets();
   const { isKycComplete, record, setOnboardingOpen } = useKyc();
@@ -151,7 +153,7 @@ export function LayoutShell({ children }: { children: ReactNode }) {
     if (!navUnlocked && href !== '/') {
       e.preventDefault();
       if (!authenticated) {
-        void login();
+        openAuthModal();
       } else {
         setOnboardingOpen(true);
       }
@@ -257,8 +259,8 @@ export function LayoutShell({ children }: { children: ReactNode }) {
               <Lock size={13} className="text-[#4ade80]" />
               <span>Discover Mode</span>
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">Sign in with Email or Google and complete quick Level 1 profile setup to trade markets & join PvP.</p>
-            <WalletAuthButton className="w-full" />
+            <p className="text-[11px] text-slate-400 leading-relaxed">Sign in with Telegram or Google to trade live markets &amp; join PvP.</p>
+            <WalletAuthButton variant="stacked" showEmailFallback className="w-full" />
           </div>
         )}
       </aside>
@@ -333,7 +335,7 @@ export function LayoutShell({ children }: { children: ReactNode }) {
             <span className="h-2 w-2 rounded-full bg-[#22c55e]" />
             <span>Multi-Chain Segregated Vaults Live</span>
           </div>
-          <div>18+ Automated PvP Settlement & Admin-Settled Prediction Markets</div>
+          <div>Automated PvP Settlement &amp; Admin-Settled Prediction Markets</div>
         </footer>
       </div>
 

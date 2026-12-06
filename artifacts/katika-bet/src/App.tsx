@@ -16,7 +16,6 @@ import { PotWheelGamePage } from '@/components/pot-wheel-game';
 import { PenaltyShootoutPage } from '@/components/penalty-shootout';
 import { GlobalChatPage } from '@/components/global-chat';
 import { KycOnboardingModal } from '@/components/kyc-onboarding-modal';
-import { AgeJurisdictionNotice } from '@/components/age-jurisdiction-notice';
 import { KycProvider, useKyc } from '@/lib/kyc';
 import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { initTelegramWebApp, getStartParam } from '@/lib/telegram';
@@ -154,7 +153,6 @@ function App() {
               <Router />
             </LayoutShell>
             <KycOnboardingModal />
-            <AgeJurisdictionNotice />
           </WouterRouter>
           <Toaster />
         </KycProvider>

@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'wouter';
-import { usePrivy, useLogout } from '@privy-io/react-auth';
+import { usePrivy } from '@privy-io/react-auth';
 import { BetHistory } from '@/components/bet-history';
+import { WalletAuthButton } from '@/components/wallet-auth';
+import { useSidebetAuth } from '@/lib/auth';
 import { getTelegramUser, isTelegramWebApp } from '@/lib/telegram';
 import { useUserAvatar, saveCustomAvatar } from '@/lib/avatar';
 import { processImageFile } from '@/lib/avatar-upload';
@@ -38,8 +40,8 @@ const ID_TYPE_LABELS: Record<IdDocumentType, string> = {
 };
 
 export function ProfilePage() {
-  const { user, authenticated, login } = usePrivy();
-  const { logout } = useLogout();
+  const { user, authenticated } = usePrivy();
+  const { signOut: logout } = useSidebetAuth();
   const { toast } = useToast();
   const tgUser = getTelegramUser();
   const { avatarUrl, hasCustomAvatar } = useUserAvatar();
@@ -882,12 +884,7 @@ export function ProfilePage() {
               <span>Sign out</span>
             </button>
           ) : (
-            <button
-              onClick={() => void login()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#22c55e] hover:bg-[#16a34a] px-4 py-1.5 text-xs font-bold text-black shadow-md shadow-[#22c55e]/20 transition-all"
-            >
-              <span>Sign in</span>
-            </button>
+            <WalletAuthButton variant="inline" showEmailFallback />
           )}
         </div>
       </div>
