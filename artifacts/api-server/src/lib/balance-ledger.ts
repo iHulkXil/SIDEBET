@@ -9,6 +9,7 @@ const BALANCES_FILE = path.join(DATA_DIR, "sidebet_balances.json");
 interface BalanceEntry {
   balanceUsd: number;
   updatedAt: string;
+  welcomeBonusGranted?: boolean;
 }
 
 type BalanceStore = Record<string, BalanceEntry>;
@@ -57,7 +58,11 @@ export function creditUserBalanceUsd(userId: string, deltaUsd: number): number {
   const store = loadStore();
   const prev = store[userId]?.balanceUsd ?? 0;
   const next = roundUsd(prev + deltaUsd);
-  store[userId] = { balanceUsd: next, updatedAt: new Date().toISOString() };
+  store[userId] = {
+    balanceUsd: next,
+    updatedAt: new Date().toISOString(),
+    welcomeBonusGranted: store[userId]?.welcomeBonusGranted,
+  };
   saveStore(store);
   return next;
 }
@@ -75,7 +80,45 @@ export function debitUserBalanceUsd(
     return { ok: false, balanceUsd: prev };
   }
   const next = roundUsd(Math.max(0, prev - deltaUsd));
-  store[userId] = { balanceUsd: next, updatedAt: new Date().toISOString() };
+  store[userId] = {
+    balanceUsd: next,
+    updatedAt: new Date().toISOString(),
+    welcomeBonusGranted: store[userId]?.welcomeBonusGranted,
+  };
   saveStore(store);
   return { ok: true, balanceUsd: next };
+}
+
+/** One-time soft-launch welcome credit after Level-1 KYC (USD). */
+export const WELCOME_BONUS_USD = 2;
+
+/**
+ * Idempotent welcome bonus. Returns credited amount (0 if already granted).
+ */
+export function grantWelcomeBonusIfNeeded(userId: string): {
+  creditedUsd: number;
+  balanceUsd: number;
+  alreadyGranted: boolean;
+} {
+  if (!userId) {
+    return { creditedUsd: 0, balanceUsd: 0, alreadyGranted: false };
+  }
+  const store = loadStore();
+  const prev = store[userId];
+  if (prev?.welcomeBonusGranted) {
+    return {
+      creditedUsd: 0,
+      balanceUsd: roundUsd(prev.balanceUsd ?? 0),
+      alreadyGranted: true,
+    };
+  }
+  const priorBal = roundUsd(prev?.balanceUsd ?? 0);
+  const next = roundUsd(priorBal + WELCOME_BONUS_USD);
+  store[userId] = {
+    balanceUsd: next,
+    updatedAt: new Date().toISOString(),
+    welcomeBonusGranted: true,
+  };
+  saveStore(store);
+  return { creditedUsd: WELCOME_BONUS_USD, balanceUsd: next, alreadyGranted: false };
 }
