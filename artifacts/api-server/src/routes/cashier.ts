@@ -10,6 +10,11 @@ import {
   getKtkEconomy,
   getOrCreateUser,
 } from "../lib/ktk-economy";
+import {
+  getUserLedgerSummary,
+  recordVerifiedDeposit,
+  roundUsd,
+} from "../lib/balance-ledger";
 
 const router: IRouter = Router();
 
@@ -20,6 +25,13 @@ export interface CashierPackage {
   priceUsdCents: number;
   popular?: boolean;
   bonus?: string;
+}
+
+export interface UsdDepositPackage {
+  id: string;
+  name: string;
+  amountUsd: number;
+  popular?: boolean;
 }
 
 export const CASHIER_PACKAGES: CashierPackage[] = [
@@ -46,6 +58,13 @@ export const CASHIER_PACKAGES: CashierPackage[] = [
   },
 ];
 
+export const USD_DEPOSIT_PACKAGES: UsdDepositPackage[] = [
+  { id: "usd_5", name: "Quick Start", amountUsd: 5 },
+  { id: "usd_10", name: "Most Popular", amountUsd: 10, popular: true },
+  { id: "usd_25", name: "High Intent", amountUsd: 25 },
+  { id: "usd_50", name: "Pro Bankroll", amountUsd: 50 },
+];
+
 // Lazy Stripe initialization as per environment constraints
 let stripeClient: any = null;
 async function getStripe() {
@@ -63,12 +82,147 @@ async function getStripe() {
   return stripeClient;
 }
 
+function safeOrigin(headerOrigin: string | undefined): string {
+  if (headerOrigin) {
+    try {
+      const url = new URL(headerOrigin);
+      if (url.protocol === "http:" || url.protocol === "https:") {
+        return url.origin;
+      }
+    } catch {}
+  }
+  return "http://localhost:3000";
+}
+
 router.get("/cashier/packages", async (_req, res) => {
   const feeMode = process.env.STRIPE_SECRET_KEY ? "stripe" : "ktk_standin";
   return res.json({
     packages: CASHIER_PACKAGES,
     feeMode,
   });
+});
+
+// USD Card Cashier packages for unified Deposit Sheet
+router.get("/cashier/usd-packages", (_req, res) => {
+  const cardMode = process.env.STRIPE_SECRET_KEY ? "stripe" : "privy_onramp";
+  return res.json({
+    packages: USD_DEPOSIT_PACKAGES,
+    cardMode,
+    stripeEnabled: Boolean(process.env.STRIPE_SECRET_KEY),
+  });
+});
+
+// Start a Stripe USD Deposit Checkout session (or tell client to use Privy Onramp if Stripe isn't configured)
+router.post("/cashier/usd-checkout", async (req, res) => {
+  try {
+    const identity = await authenticateRequest(req);
+    const { packageId, amountUsd: rawUsd } = req.body ?? {};
+    const pkg = USD_DEPOSIT_PACKAGES.find((p) => p.id === packageId);
+    const amountUsd = pkg ? pkg.amountUsd : roundUsd(Number(rawUsd));
+
+    if (!Number.isFinite(amountUsd) || amountUsd < 2 || amountUsd > 2500) {
+      return res.status(400).json({ error: "Card deposit must be between $2.00 and $2,500.00 USD." });
+    }
+
+    const stripe = await getStripe();
+    if (!stripe) {
+      return res.json({
+        mode: "privy_onramp",
+        amountUsd,
+        message: "Use Privy Card / Wallet Onramp or Crypto / Stars to fund instantly.",
+      });
+    }
+
+    const origin = safeOrigin(req.headers.origin);
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: `SIDEBET Wallet Deposit ($${amountUsd.toFixed(2)})`,
+              description: "Instant USD wallet top-up for SIDEBET Prediction Markets & PvP",
+            },
+            unit_amount: Math.round(amountUsd * 100),
+          },
+          quantity: 1,
+        },
+      ],
+      mode: "payment",
+      success_url: `${origin}/wallet?card_status=success&card_session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/wallet?card_status=cancelled`,
+      client_reference_id: identity.privyUserId,
+      metadata: {
+        type: "usd_deposit",
+        userId: identity.privyUserId,
+        amountUsd: String(amountUsd),
+      },
+    });
+
+    return res.json({
+      mode: "stripe",
+      checkoutUrl: session.url,
+      sessionId: session.id,
+      amountUsd,
+    });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    return res.status(500).json({ error: "Card checkout failed" });
+  }
+});
+
+// Verify a completed Stripe Card deposit session when redirected back to /wallet
+router.post("/cashier/usd-confirm", async (req, res) => {
+  try {
+    const identity = await authenticateRequest(req);
+    const sessionId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
+    if (!sessionId) {
+      return res.status(400).json({ error: "sessionId is required" });
+    }
+
+    const stripe = await getStripe();
+    if (!stripe) {
+      return res.status(400).json({ error: "Stripe is not configured on this server." });
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (!session || session.payment_status !== "paid") {
+      return res.status(400).json({ error: "Card payment has not settled yet." });
+    }
+    if (session.client_reference_id && session.client_reference_id !== identity.privyUserId) {
+      return res.status(403).json({ error: "This payment session belongs to a different account." });
+    }
+
+    const amountUsd = roundUsd(
+      Number(session.metadata?.amountUsd ?? (session.amount_total ? session.amount_total / 100 : 0)),
+    );
+    if (amountUsd <= 0) {
+      return res.status(400).json({ error: "Invalid settled payment amount." });
+    }
+
+    const recorded = recordVerifiedDeposit({
+      userId: identity.privyUserId,
+      rail: "card",
+      reference: `stripe:${session.id}`,
+      amountUsd,
+      assetSymbol: "USD",
+      assetAmount: amountUsd,
+      chain: "card",
+    });
+
+    return res.json({
+      success: true,
+      alreadyProcessed: recorded.alreadyProcessed,
+      deposit: recorded.deposit,
+      ...recorded.summary,
+    });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    return res.status(500).json({ error: "Could not confirm card deposit." });
+  }
 });
 
 router.post("/cashier/checkout", async (req, res) => {
@@ -87,7 +241,7 @@ router.post("/cashier/checkout", async (req, res) => {
 
     if (stripe) {
       // Live Stripe Checkout Session
-      const origin = req.headers.origin || "http://localhost:3000";
+      const origin = safeOrigin(req.headers.origin);
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ["card"],
         line_items: [
@@ -95,8 +249,8 @@ router.post("/cashier/checkout", async (req, res) => {
             price_data: {
               currency: "usd",
               product_data: {
-                name: `Katika Bet - ${pkg.name} (${pkg.ktkAmount} KTK)`,
-                description: `Instant digital deposit into your Katika KTK Bought Wallet`,
+                name: `SIDEBET - ${pkg.name} (${pkg.ktkAmount} KTK)`,
+                description: `Instant digital deposit into your SIDEBET Wallet`,
               },
               unit_amount: pkg.priceUsdCents,
             },
@@ -189,6 +343,25 @@ router.post("/cashier/webhook", async (req, res) => {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     const privyUserId = session.client_reference_id;
+
+    if (privyUserId && session.metadata?.type === "usd_deposit") {
+      const amountUsd = roundUsd(
+        Number(session.metadata?.amountUsd ?? (session.amount_total ? session.amount_total / 100 : 0)),
+      );
+      if (amountUsd > 0) {
+        recordVerifiedDeposit({
+          userId: privyUserId,
+          rail: "card",
+          reference: `stripe:${session.id}`,
+          amountUsd,
+          assetSymbol: "USD",
+          assetAmount: amountUsd,
+          chain: "card",
+        });
+      }
+      return res.json({ received: true, summary: privyUserId ? getUserLedgerSummary(privyUserId) : undefined });
+    }
+
     const ktkAmount = Number(session.metadata?.ktkAmount ?? 0);
 
     if (privyUserId && ktkAmount > 0) {

@@ -4,7 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import { createStarsInvoice, verifyInitData } from '../lib/telegram';
 import { authenticateRequest } from '../lib/privy-auth';
-import { creditUserBalanceUsd, getUserBalanceUsd } from '../lib/balance-ledger';
+import {
+  getUserLedgerSummary,
+  recordVerifiedDeposit,
+} from '../lib/balance-ledger';
 
 const router = Router();
 
@@ -115,7 +118,7 @@ router.post('/stars/invoice', async (req, res) => {
   }
 });
 
-// Claim pending credit into server-side user balance ledger (called after successful openInvoice)
+// Claim pending credit into server-side deposit + balance ledger (awards +50% first-deposit match)
 router.post('/stars/claim', async (req, res) => {
   try {
     const initData = (req.headers['x-telegram-init-data'] as string) || '';
@@ -142,15 +145,36 @@ router.post('/stars/claim', async (req, res) => {
       saveCredits(ledger);
     }
 
-    let balanceUsd: number | undefined;
     if (privyUserId) {
-      balanceUsd =
-        credit > 0
-          ? creditUserBalanceUsd(privyUserId, credit)
-          : getUserBalanceUsd(privyUserId);
+      if (credit > 0) {
+        const ref = `tg_stars:${tgUserId}:${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        const recorded = recordVerifiedDeposit({
+          userId: privyUserId,
+          rail: 'telegram_stars',
+          reference: ref,
+          amountUsd: credit,
+          assetSymbol: 'XTR',
+          assetAmount: Math.round(credit * 100),
+          chain: 'telegram',
+        });
+        return res.json({
+          creditUsd: recorded.deposit.amountUsd,
+          bonusUsd: recorded.deposit.bonusUsd,
+          totalCreditedUsd: recorded.deposit.totalCreditedUsd,
+          ...recorded.summary,
+        });
+      }
+
+      const summary = getUserLedgerSummary(privyUserId);
+      return res.json({
+        creditUsd: 0,
+        bonusUsd: 0,
+        totalCreditedUsd: 0,
+        ...summary,
+      });
     }
 
-    res.json({ creditUsd: credit, ...(balanceUsd !== undefined ? { balanceUsd } : {}) });
+    return res.json({ creditUsd: credit, bonusUsd: 0, totalCreditedUsd: credit });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'claim failed' });
   }

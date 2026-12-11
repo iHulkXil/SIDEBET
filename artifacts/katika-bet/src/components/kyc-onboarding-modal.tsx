@@ -53,13 +53,10 @@ export function KycOnboardingModal() {
   useEffect(() => {
     if (isKycComplete) {
       setOnboardingOpen(false);
-    } else if (needsKyc) {
-      setOnboardingOpen(true);
     }
-  }, [isKycComplete, needsKyc, setOnboardingOpen]);
+  }, [isKycComplete, setOnboardingOpen]);
 
-  if (!authenticated || loading || isKycComplete) return null;
-  if (!needsKyc && !onboardingOpen) return null;
+  if (!authenticated || loading || isKycComplete || !onboardingOpen) return null;
 
   const computeAge = (val: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
@@ -83,15 +80,15 @@ export function KycOnboardingModal() {
     if (!agreedTerms) {
       toast({
         title: 'Terms Required',
-        description: 'Please confirm you are 18+ and agree to SIDEBET terms.',
+        description: 'Please confirm your details and agree to SIDEBET terms.',
         variant: 'destructive',
       });
       return;
     }
     if (age === null || age < 18) {
       toast({
-        title: 'Age Requirement',
-        description: 'You must be at least 18 years old to create an account.',
+        title: 'Date of Birth Check',
+        description: 'Please enter a valid date of birth (18+ required for payouts).',
         variant: 'destructive',
       });
       return;
@@ -107,11 +104,11 @@ export function KycOnboardingModal() {
       });
       const bonus = Number((result as { welcomeBonusUsd?: number })?.welcomeBonusUsd) || 0;
       toast({
-        title: bonus > 0 ? `Welcome! $${bonus.toFixed(2)} play credit added` : 'Level 1 Verification Complete!',
+        title: 'Profile Verification Complete',
         description:
           bonus > 0
-            ? 'Your welcome credit is ready — open a market and place your first stake. Upgrade to Level 2 ID verification anytime under Profile.'
-            : 'Welcome to SIDEBET. You can upgrade to Level 2 ID verification anytime under Profile.',
+            ? `Withdrawals are now unlocked and $${bonus.toFixed(2)} bonus credit was added.`
+            : 'Withdrawals are unlocked. You can also add Level 2 ID anytime in Profile.',
       });
       setOnboardingOpen(false);
     } catch (err: unknown) {
@@ -127,8 +124,14 @@ export function KycOnboardingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
-      <div className="my-auto w-full max-w-lg rounded-3xl border border-white/[0.12] bg-[#0D1217] p-5 sm:p-6 shadow-2xl space-y-5">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-4 overflow-y-auto"
+      onClick={() => setOnboardingOpen(false)}
+    >
+      <div
+        className="my-auto w-full max-w-lg rounded-3xl border border-white/[0.12] bg-[#0D1217] p-5 sm:p-6 shadow-2xl space-y-5"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/30 text-[#4ADE80]">
@@ -136,27 +139,35 @@ export function KycOnboardingModal() {
             </div>
             <div>
               <span className="font-mono text-[10px] uppercase tracking-wider text-[#4ADE80] font-bold">
-                LEVEL 1 KYC · QUICK SIGNUP
+                LEVEL 1 KYC · UNLOCK PAYOUTS
               </span>
               <h2 className="text-lg sm:text-xl font-extrabold font-display text-white">
-                Complete Basic Profile Verification
+                Verify Profile to Withdraw
               </h2>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void logout()}
-            title="Sign out"
-            className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#121820] px-2.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-white transition-colors"
-          >
-            <LogOut size={12} />
-            <span>Sign out</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setOnboardingOpen(false)}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#121820] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:text-white transition-colors"
+            >
+              <span>Later</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              title="Sign out"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#121820] px-2.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-white transition-colors"
+            >
+              <LogOut size={12} />
+            </button>
+          </div>
         </div>
 
         <p className="rounded-2xl border border-white/[0.06] bg-[#080C0F] px-3.5 py-2.5 text-[11px] text-slate-300 leading-relaxed">
-          No ID document is required at signup. Government ID upload is part of <strong className="text-white">Level 2 KYC</strong> inside your Profile later.
+          Quick 30-second payout check—no ID document upload needed here. You can deposit and trade immediately; completing Level 1 unlocks crypto withdrawals.
         </p>
 
         <form onSubmit={handleSubmitLevel1} className="space-y-3.5">

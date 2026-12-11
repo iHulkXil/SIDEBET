@@ -237,7 +237,7 @@ export function KycProvider({ children }: { children: ReactNode }) {
         }
       } else {
         setRecord(data);
-        setOnboardingOpen(true);
+        setOnboardingOpen(false);
       }
     } catch (err) {
       console.warn('Failed to fetch KYC status:', err);

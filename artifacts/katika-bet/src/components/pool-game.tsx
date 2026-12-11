@@ -19,7 +19,9 @@ import {
 import { usePrivy } from '@privy-io/react-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useUserAvatar } from '@/lib/avatar';
-import { getWalletBalance, setWalletBalance } from '@/lib/balance';
+import { useUserWalletBalance } from '@/lib/balance';
+import { useDepositSheet } from '@/lib/deposit-sheet';
+import { useSidebetAuth } from '@/lib/auth';
 import { useKyc } from '@/lib/kyc';
 import { pushNotification } from '@/lib/notifications';
 
@@ -81,7 +83,10 @@ const BALL_COLORS: Record<number, string> = {
 
 export function PoolGamePage() {
   const [, setLocation] = useLocation();
-  const { user, getAccessToken } = usePrivy();
+  const { authenticated, user, getAccessToken } = usePrivy();
+  const { openAuthModal } = useSidebetAuth();
+  const { openDepositSheet } = useDepositSheet();
+  const { balance, setBalance } = useUserWalletBalance();
   const { recordGamePlay } = useKyc();
   const { toast } = useToast();
   const { avatarUrl } = useUserAvatar();
@@ -89,9 +94,10 @@ export function PoolGamePage() {
 
   // Wagering & Crypto Settings
   const [selectedCrypto, setSelectedCrypto] = useState<CryptoType>('SOL');
-  const [stakeUsd, setStakeUsd] = useState<number>(10);
+  const [stakeUsd, setStakeUsd] = useState<number>(5);
   const [gameMode, setGameMode] = useState<'pvp' | 'practice'>('pvp');
   const [matchStarted, setMatchStarted] = useState<boolean>(false);
+  const [lockingStake, setLockingStake] = useState<boolean>(false);
   const [matchWinner, setMatchWinner] = useState<string | null>(null);
 
   const matchSettledRef = useRef(false);
@@ -278,7 +284,8 @@ export function PoolGamePage() {
   };
 
   // Start Wager or Free Practice Match
-  const handleStartMatch = () => {
+  const handleStartMatch = async () => {
+    if (lockingStake) return;
     if (gameMode === 'practice') {
       matchKeyRef.current = `pool-practice-${Date.now()}`;
       setMatchStarted(true);
@@ -291,6 +298,11 @@ export function PoolGamePage() {
       return;
     }
 
+    if (!authenticated) {
+      openAuthModal();
+      return;
+    }
+
     if (safeStakeUsd <= 0) {
       toast({
         title: 'Invalid Stake',
@@ -300,20 +312,66 @@ export function PoolGamePage() {
       return;
     }
 
-    // Check balance for PvP Stake
-    const currentBal = getWalletBalance(user?.id);
-    if (currentBal < safeStakeUsd) {
-      toast({
-        title: 'Insufficient Balance',
-        description: `You need at least $${safeStakeUsd} (${cryptoAmount} ${selectedCrypto}) to enter this PvP table, or switch to Free Practice ($0).`,
-        variant: 'destructive',
+    if (balance < safeStakeUsd) {
+      openDepositSheet({
+        initialTab: 'deposit',
+        suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
+        reason: `Top up to enter $${safeStakeUsd} 8-Ball Pool table`,
       });
       return;
     }
 
-    // Deduct stake from wallet balance
-    setWalletBalance(user?.id, currentBal - safeStakeUsd);
-    matchKeyRef.current = `pool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const nextKey = `pool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setLockingStake(true);
+    try {
+      const token = await getAccessToken().catch(() => null);
+      if (!token) {
+        openAuthModal();
+        return;
+      }
+      const res = await fetch('/api/pvp/stake', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          matchKey: nextKey,
+          game: 'pool',
+          stakeUsd: safeStakeUsd,
+          cryptoType: selectedCrypto,
+          cryptoAmount: Number(cryptoAmount),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (typeof data?.balanceUsd === 'number') {
+          setBalance(data.balanceUsd, true);
+        }
+        toast({
+          title: 'Insufficient Balance',
+          description: data?.error || 'Top up your wallet to lock this PvP stake.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      if (typeof data?.balanceUsd === 'number') {
+        setBalance(data.balanceUsd, true);
+      } else {
+        setBalance(Math.max(0, balance - safeStakeUsd));
+      }
+      matchKeyRef.current = typeof data?.matchKey === 'string' ? data.matchKey : nextKey;
+    } catch {
+      toast({
+        title: 'Stake Lock Failed',
+        description: 'Could not reach server to lock PvP stake.',
+        variant: 'destructive',
+      });
+      return;
+    } finally {
+      setLockingStake(false);
+    }
+
     setMatchStarted(true);
     handleReset();
     void recordGamePlay('8-Ball Pool');
@@ -898,14 +956,16 @@ export function PoolGamePage() {
               {/* Quick Stake Preset Buttons */}
               <div>
                 <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-semibold text-slate-300">Choose Stake Tier</span>
+                  <span className="font-semibold text-slate-300">
+                    Choose Stake Tier <span className="font-mono text-slate-500">· Bal: ${balance.toFixed(2)}</span>
+                  </span>
                   <span className="font-mono text-[#4ADE80] font-bold">
                     {cryptoAmount} {selectedCrypto} <span className="text-slate-400 font-normal">(${stakeUsd})</span>
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {[5, 10, 25, 50, 100].map((amt) => {
+                  {[2, 5, 10, 25, 50].map((amt) => {
                     const isSelected = stakeUsd === amt;
                     const eqCrypto = (amt / CRYPTO_RATES[selectedCrypto]).toFixed(
                       selectedCrypto === 'BTC' ? 5 : selectedCrypto === 'ETH' ? 4 : 2
@@ -945,6 +1005,28 @@ export function PoolGamePage() {
                 </div>
               </div>
 
+              {balance < safeStakeUsd && safeStakeUsd > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs">
+                  <span className="text-amber-100">
+                    Need <strong className="font-mono text-white">${safeStakeUsd.toFixed(2)}</strong> · you have{' '}
+                    <strong className="font-mono text-white">${balance.toFixed(2)}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openDepositSheet({
+                        initialTab: 'deposit',
+                        suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
+                        reason: `Top up to play $${safeStakeUsd} 8-Ball Pool`,
+                      })
+                    }
+                    className="rounded-xl bg-[#22C55E] hover:bg-[#16A34A] px-3 py-1.5 text-[11px] font-extrabold text-black whitespace-nowrap shrink-0"
+                  >
+                    Instant Top Up (+${Math.max(1, Number((safeStakeUsd - balance).toFixed(2))).toFixed(2)})
+                  </button>
+                </div>
+              )}
+
               {/* Pot summary and Match initiation */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2">
                 <div className="flex items-center gap-3">
@@ -959,11 +1041,12 @@ export function PoolGamePage() {
 
                 <button
                   type="button"
-                  onClick={handleStartMatch}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#22C55E] hover:bg-[#16A34A] px-6 py-3.5 text-xs font-extrabold text-black shadow-[0_0_20px_rgba(34,197,94,0.3)] transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  disabled={lockingStake}
+                  onClick={() => void handleStartMatch()}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#22C55E] hover:bg-[#16A34A] px-6 py-3.5 text-xs font-extrabold text-black shadow-[0_0_20px_rgba(34,197,94,0.3)] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
                 >
                   <Swords size={16} />
-                  <span>Enter Table &amp; Stake {cryptoAmount} {selectedCrypto}</span>
+                  <span>{lockingStake ? 'Locking Stake...' : `Enter Table & Stake ${cryptoAmount} ${selectedCrypto}`}</span>
                 </button>
               </div>
             </>

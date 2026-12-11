@@ -1379,8 +1379,16 @@ router.post("/pvp/auto-settle", async (req, res) => {
       effectiveStakeUsd = escrow.stakeUsd;
       effectiveCryptoType = escrow.cryptoType;
       effectiveCryptoAmount = escrow.cryptoAmount;
-      effectivePayoutUsd = didWin ? Number((effectiveStakeUsd * 2 * 0.96).toFixed(2)) : 0;
-      effectiveRakeUsd = Number(Math.max(0, effectiveStakeUsd * 2 - effectivePayoutUsd).toFixed(2));
+      if (game === "wheel") {
+        const requestedWin = Number(payoutUsd) || 0;
+        effectivePayoutUsd = didWin
+          ? Number(Math.min(5000, Math.max(effectiveStakeUsd, requestedWin)).toFixed(2))
+          : 0;
+        effectiveRakeUsd = Number(Math.max(0, Number(rakeUsd) || effectiveStakeUsd * 0.04).toFixed(2));
+      } else {
+        effectivePayoutUsd = didWin ? Number((effectiveStakeUsd * 2 * 0.96).toFixed(2)) : 0;
+        effectiveRakeUsd = Number(Math.max(0, effectiveStakeUsd * 2 - effectivePayoutUsd).toFixed(2));
+      }
       escrow.status = "settled";
       escrow.settledAt = new Date().toISOString();
       savePvpStakes(pvpStakes);

@@ -18,6 +18,7 @@ import {
 import { usePrivy } from '@privy-io/react-auth';
 import { useToast } from '@/hooks/use-toast';
 import { pushNotification } from '@/lib/notifications';
+import { useSidebetAuth } from '@/lib/auth';
 
 export type PvpGameId = 'pool' | 'wheel' | 'penalty';
 
@@ -337,7 +338,8 @@ function LiveToonScene({ gameId, compact = false }: { gameId: PvpGameId; compact
 }
 
 export function PvpSideRail() {
-  const { authenticated, user, login } = usePrivy();
+  const { authenticated, user } = usePrivy();
+  const { openAuthModal } = useSidebetAuth();
   const { toast } = useToast();
   const [peekingGameId, setPeekingGameId] = useState<PvpGameId | null>('pool');
   const [modalGame, setModalGame] = useState<PvpGameShowcase | null>(null);
@@ -354,7 +356,7 @@ export function PvpSideRail() {
   const requireAuthClick = (e: React.MouseEvent, onSuccess?: () => void) => {
     if (!authenticated) {
       e.preventDefault();
-      void login();
+      openAuthModal();
       return;
     }
     onSuccess?.();
@@ -362,7 +364,7 @@ export function PvpSideRail() {
 
   const handleToggleNotify = (id: string, title: string) => {
     if (!authenticated) {
-      void login();
+      openAuthModal();
       return;
     }
     const next = { ...waitlisted, [id]: !waitlisted[id] };

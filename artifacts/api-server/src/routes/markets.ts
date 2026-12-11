@@ -750,6 +750,11 @@ router.post("/positions", async (req: Request, res: Response) => {
     if (currentServerBal >= stakeUsd) {
       const debit = debitUserBalanceUsd(authenticatedPrivyUserId, stakeUsd);
       updatedBalanceUsd = debit.balanceUsd;
+    } else if (currentServerBal > 0) {
+      return res.status(400).json({
+        error: `Insufficient balance ($${currentServerBal.toFixed(2)} available, $${stakeUsd.toFixed(2)} required). Deposit to continue.`,
+        balanceUsd: currentServerBal,
+      });
     } else {
       updatedBalanceUsd = currentServerBal;
     }

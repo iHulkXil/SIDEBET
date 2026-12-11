@@ -1,19 +1,36 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { AuthConfigError, AuthError, authenticateRequest } from "../lib/privy-auth";
-import { getUserBalanceUsd, SOL_USD_RATE } from "../lib/balance-ledger";
+import {
+  FIRST_DEPOSIT_BONUS_MAX_USD,
+  FIRST_DEPOSIT_BONUS_RATE,
+  getUserDeposits,
+  getUserLedgerSummary,
+  getUserWithdrawals,
+  SOL_USD_RATE,
+} from "../lib/balance-ledger";
+import { loadKycStore } from "../lib/kyc-store";
 
 const router: IRouter = Router();
 
-// GET /api/balance - Server-side source of truth for authenticated user's USD balance
+// GET /api/balance - Server-side source of truth for authenticated user's USD balance & deposit status
 router.get("/balance", async (req: Request, res: Response) => {
   try {
     const identity = await authenticateRequest(req);
-    const balanceUsd = getUserBalanceUsd(identity.privyUserId);
+    const summary = getUserLedgerSummary(identity.privyUserId);
+    const kycRecord = loadKycStore()[identity.privyUserId];
+    const isKycComplete = Boolean(kycRecord?.kycCompleted);
+
     return res.json({
       success: true,
       userId: identity.privyUserId,
-      balanceUsd,
+      ...summary,
+      isKycComplete,
+      canWithdraw: summary.hasRealDeposit && isKycComplete,
+      firstDepositBonusRate: FIRST_DEPOSIT_BONUS_RATE,
+      firstDepositBonusMaxUsd: FIRST_DEPOSIT_BONUS_MAX_USD,
       solUsdRate: SOL_USD_RATE,
+      deposits: getUserDeposits(identity.privyUserId).slice(0, 10),
+      withdrawals: getUserWithdrawals(identity.privyUserId).slice(0, 10),
     });
   } catch (error) {
     if (error instanceof AuthConfigError) {

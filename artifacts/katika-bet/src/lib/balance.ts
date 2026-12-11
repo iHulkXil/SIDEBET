@@ -3,8 +3,71 @@ import { usePrivy } from '@privy-io/react-auth';
 
 export const WALLET_BALANCE_EVENT = 'sidebet:balance-updated';
 export const SOL_USD_RATE = 148.5;
+export const FIRST_DEPOSIT_BONUS_RATE = 0.5;
+export const FIRST_DEPOSIT_BONUS_MAX_USD = 25;
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
+
+export interface VerifiedDepositItem {
+  id: string;
+  rail: 'telegram_stars' | 'solana' | 'evm' | 'card';
+  reference: string;
+  amountUsd: number;
+  bonusUsd: number;
+  totalCreditedUsd: number;
+  assetSymbol?: string;
+  assetAmount?: number;
+  chain?: string;
+  createdAt: string;
+}
+
+export interface WithdrawalItem {
+  id: string;
+  chain: 'solana' | 'evm';
+  assetSymbol: string;
+  destinationAddress: string;
+  amountUsd: number;
+  cryptoAmount: number;
+  status: 'queued' | 'completed';
+  txRef: string;
+  createdAt: string;
+}
+
+export interface BalanceSummary {
+  balanceUsd: number;
+  depositedUsdTotal: number;
+  depositCount: number;
+  hasRealDeposit: boolean;
+  firstDepositBonusGranted: boolean;
+  firstDepositBonusUsd: number;
+  bonusEligible: boolean;
+  welcomeBonusGranted: boolean;
+  isKycComplete: boolean;
+  canWithdraw: boolean;
+  firstDepositBonusRate: number;
+  firstDepositBonusMaxUsd: number;
+  deposits: VerifiedDepositItem[];
+  withdrawals: WithdrawalItem[];
+}
+
+const DEFAULT_SUMMARY: BalanceSummary = {
+  balanceUsd: 0,
+  depositedUsdTotal: 0,
+  depositCount: 0,
+  hasRealDeposit: false,
+  firstDepositBonusGranted: false,
+  firstDepositBonusUsd: 0,
+  bonusEligible: true,
+  welcomeBonusGranted: false,
+  isKycComplete: false,
+  canWithdraw: false,
+  firstDepositBonusRate: FIRST_DEPOSIT_BONUS_RATE,
+  firstDepositBonusMaxUsd: FIRST_DEPOSIT_BONUS_MAX_USD,
+  deposits: [],
+  withdrawals: [],
+};
+
+const summaryCache = new Map<string, BalanceSummary>();
 
 function balanceStorageKey(userId: string) {
   return `sidebet_balance:${userId}`;
@@ -12,6 +75,10 @@ function balanceStorageKey(userId: string) {
 
 function serverSyncedKey(userId: string) {
   return `sidebet_balance_synced:${userId}`;
+}
+
+function summaryStorageKey(userId: string) {
+  return `sidebet_ledger_summary:${userId}`;
 }
 
 export function getWalletBalance(userId?: string | null): number {
@@ -27,6 +94,28 @@ export function getWalletBalance(userId?: string | null): number {
   }
 }
 
+export function getCachedBalanceSummary(userId?: string | null): BalanceSummary {
+  if (!userId) return DEFAULT_SUMMARY;
+  const inMem = summaryCache.get(userId);
+  if (inMem) return inMem;
+  try {
+    const raw = localStorage.getItem(summaryStorageKey(userId));
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<BalanceSummary>;
+      const merged: BalanceSummary = {
+        ...DEFAULT_SUMMARY,
+        ...parsed,
+        balanceUsd: getWalletBalance(userId),
+        deposits: Array.isArray(parsed.deposits) ? parsed.deposits : [],
+        withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
+      };
+      summaryCache.set(userId, merged);
+      return merged;
+    }
+  } catch {}
+  return { ...DEFAULT_SUMMARY, balanceUsd: getWalletBalance(userId) };
+}
+
 export function setWalletBalance(
   userId: string | undefined | null,
   amount: number,
@@ -39,12 +128,47 @@ export function setWalletBalance(
     if (markServerSynced) {
       localStorage.setItem(serverSyncedKey(userId), '1');
     }
+    const prev = summaryCache.get(userId) ?? getCachedBalanceSummary(userId);
+    const updatedSummary: BalanceSummary = { ...prev, balanceUsd: safe };
+    summaryCache.set(userId, updatedSummary);
+    localStorage.setItem(summaryStorageKey(userId), JSON.stringify(updatedSummary));
     window.dispatchEvent(new Event(WALLET_BALANCE_EVENT));
     window.dispatchEvent(new Event('storage'));
   } catch (err) {
     console.error('Failed to persist wallet balance:', err);
   }
   return safe;
+}
+
+export function applyServerLedgerUpdate(
+  userId: string | undefined | null,
+  payload: Partial<BalanceSummary> | null | undefined
+): BalanceSummary | null {
+  if (!userId || !payload) return null;
+  const prev = getCachedBalanceSummary(userId);
+  const nextBalance =
+    typeof payload.balanceUsd === 'number' && Number.isFinite(payload.balanceUsd)
+      ? Math.max(0, Number(payload.balanceUsd.toFixed(2)))
+      : prev.balanceUsd;
+
+  const merged: BalanceSummary = {
+    ...prev,
+    ...payload,
+    balanceUsd: nextBalance,
+    deposits: Array.isArray(payload.deposits) ? payload.deposits : prev.deposits,
+    withdrawals: Array.isArray(payload.withdrawals) ? payload.withdrawals : prev.withdrawals,
+  };
+  summaryCache.set(userId, merged);
+  try {
+    localStorage.setItem(balanceStorageKey(userId), nextBalance.toFixed(2));
+    localStorage.setItem(serverSyncedKey(userId), '1');
+    localStorage.setItem(summaryStorageKey(userId), JSON.stringify(merged));
+    window.dispatchEvent(new Event(WALLET_BALANCE_EVENT));
+    window.dispatchEvent(new Event('storage'));
+  } catch (err) {
+    console.error('Failed to persist server ledger summary:', err);
+  }
+  return merged;
 }
 
 export async function syncServerBalance(
@@ -59,7 +183,7 @@ export async function syncServerBalance(
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = (await res.json()) as Partial<BalanceSummary>;
     if (typeof data?.balanceUsd !== 'number' || !Number.isFinite(data.balanceUsd)) {
       return null;
     }
@@ -68,12 +192,12 @@ export async function syncServerBalance(
     const localBal = getWalletBalance(userId);
     const alreadySynced = localStorage.getItem(serverSyncedKey(userId)) === '1';
 
-    // Server is authoritative whenever it holds a balance, or once the account has synced with server.
-    // Preserves legacy pre-migration localStorage balance if server has never been credited yet.
     if (serverBal > 0 || alreadySynced || localBal === 0) {
-      setWalletBalance(userId, serverBal, true);
+      applyServerLedgerUpdate(userId, { ...data, balanceUsd: serverBal });
       return serverBal;
     }
+
+    applyServerLedgerUpdate(userId, { ...data, balanceUsd: localBal });
     return localBal;
   } catch {
     return null;
@@ -85,10 +209,12 @@ export function useUserWalletBalance() {
   const userId = authenticated ? user?.id : undefined;
 
   const [balance, setLocalBalance] = useState<number>(() => getWalletBalance(userId));
+  const [summary, setSummary] = useState<BalanceSummary>(() => getCachedBalanceSummary(userId));
 
   const refreshBalance = useCallback(async () => {
     if (!authenticated || !userId) return 0;
     const synced = await syncServerBalance(userId, getAccessToken);
+    setSummary(getCachedBalanceSummary(userId));
     if (synced !== null) {
       setLocalBalance(synced);
       return synced;
@@ -101,6 +227,7 @@ export function useUserWalletBalance() {
   useEffect(() => {
     const syncLocal = () => {
       setLocalBalance(getWalletBalance(userId));
+      setSummary(getCachedBalanceSummary(userId));
     };
     syncLocal();
     window.addEventListener(WALLET_BALANCE_EVENT, syncLocal);
@@ -121,14 +248,41 @@ export function useUserWalletBalance() {
     (nextAmount: number, markServerSynced = false) => {
       const saved = setWalletBalance(userId, nextAmount, markServerSynced);
       setLocalBalance(saved);
+      setSummary(getCachedBalanceSummary(userId));
       return saved;
     },
     [userId]
   );
 
+  const applySummary = useCallback(
+    (payload: Partial<BalanceSummary> | null | undefined) => {
+      const updated = applyServerLedgerUpdate(userId, payload);
+      if (updated) {
+        setLocalBalance(updated.balanceUsd);
+        setSummary(updated);
+      }
+      return updated;
+    },
+    [userId]
+  );
+
+  const activeSummary = authenticated && userId ? summary : DEFAULT_SUMMARY;
+
   return {
     balance: authenticated && userId ? balance : 0,
+    summary: activeSummary,
+    depositedUsdTotal: activeSummary.depositedUsdTotal,
+    depositCount: activeSummary.depositCount,
+    hasRealDeposit: activeSummary.hasRealDeposit,
+    firstDepositBonusGranted: activeSummary.firstDepositBonusGranted,
+    firstDepositBonusUsd: activeSummary.firstDepositBonusUsd,
+    bonusEligible: activeSummary.bonusEligible,
+    isKycComplete: activeSummary.isKycComplete,
+    canWithdraw: activeSummary.canWithdraw,
+    deposits: activeSummary.deposits,
+    withdrawals: activeSummary.withdrawals,
     setBalance: updateBalance,
+    applySummary,
     refreshBalance,
     ready,
     authenticated,

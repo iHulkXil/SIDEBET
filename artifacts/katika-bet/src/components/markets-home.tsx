@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, type ReactNode } from 'react';
-import { Plus, Flame, Loader2, ShieldCheck } from 'lucide-react';
+import { Plus, Flame, Loader2, ShieldCheck, Gift } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
 import { useWallets, useSignAndSendTransaction } from '@privy-io/react-auth/solana';
 import { Connection, PublicKey, SystemProgram, Transaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
@@ -10,8 +10,11 @@ import { SOLANA_RPC_URL, SOLANA_CAIP_CHAIN } from '@/main';
 import { pushNotification } from '@/lib/notifications';
 import { SOL_USD_RATE, useUserWalletBalance } from '@/lib/balance';
 import { useKyc } from '@/lib/kyc';
+import { useSidebetAuth } from '@/lib/auth';
+import { useDepositSheet } from '@/lib/deposit-sheet';
 import { useSearch } from 'wouter';
 import { AdminResolveModal } from '@/components/admin-resolve-modal';
+import { WalletAuthButton } from '@/components/wallet-auth';
 import { MARKET_CATEGORIES, MarketIcon } from '@/components/markets-helpers';
 import { OrderTicket } from '@/components/order-ticket';
 
@@ -28,11 +31,13 @@ export function MarketsHome({
   sideRail?: ReactNode;
   openAdminOnMount?: boolean;
 }) {
-  const { authenticated, user, login, getAccessToken } = usePrivy();
+  const { authenticated, user, getAccessToken } = usePrivy();
+  const { openAuthModal } = useSidebetAuth();
+  const { openDepositSheet } = useDepositSheet();
   const { recordGamePlay } = useKyc();
   const { wallets } = useWallets();
   const { signAndSendTransaction } = useSignAndSendTransaction();
-  const { balance, setBalance } = useUserWalletBalance();
+  const { balance, bonusEligible, setBalance, refreshBalance } = useUserWalletBalance();
   const { toast } = useToast();
   const searchStr = useSearch();
   const [category, setCategory] = useState(defaultCategory);
@@ -41,7 +46,7 @@ export function MarketsHome({
   const [showCreate, setShowCreate] = useState(false);
   const [showAdmin, setShowAdmin] = useState(openAdminOnMount);
   const [pendingBet, setPendingBet] = useState<{ market: Market; side: 'YES' | 'NO' } | null>(null);
-  const [betAmountInput, setBetAmountInput] = useState('0.1');
+  const [betAmountInput, setBetAmountInput] = useState('0.02');
   const [placing, setPlacing] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState('Politics');
@@ -82,21 +87,21 @@ export function MarketsHome({
       return;
     }
     if (!authenticated) {
-      void login();
+      openAuthModal();
       return;
     }
     setPendingBet({ market, side });
-    setBetAmountInput('0.1');
+    setBetAmountInput('0.02');
   };
 
   const confirmBet = async () => {
     if (!pendingBet || parsedBetAmount <= 0) return;
     const stakeUsdCheck = parsedBetAmount * SOL_USD_RATE;
     if (stakeUsdCheck > balance + 0.001) {
-      toast({
-        title: 'Insufficient balance',
-        description: `Need about $${stakeUsdCheck.toFixed(2)} but have $${balance.toFixed(2)}. Top up on Wallet.`,
-        variant: 'destructive',
+      openDepositSheet({
+        initialTab: 'deposit',
+        suggestedUsd: Math.max(1, Number((stakeUsdCheck - balance).toFixed(2))),
+        reason: `Top up to place $${stakeUsdCheck.toFixed(2)} stake on ${pendingBet.side}`,
       });
       return;
     }
@@ -147,6 +152,7 @@ export function MarketsHome({
       const stakeUsd = amount * SOL_USD_RATE;
       if (typeof res.balanceUsd === 'number') setBalance(res.balanceUsd, true);
       else setBalance(Math.max(0, balance - stakeUsd));
+      void refreshBalance();
       setMarkets((prev) => prev.map((m) => (m.id === market.id ? res.market : m)));
       setPendingBet(null);
       toast({ title: 'Stake Confirmed', description: `Staked ${amount} SOL on ${side}` });
@@ -193,22 +199,38 @@ export function MarketsHome({
   return (
     <div className="space-y-4 px-4 pt-2 pb-6 lg:px-8 mx-auto max-w-7xl">
       <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318]/92 p-6 shadow-2xl">
-        <p className="text-[11px] font-mono font-bold text-[#4ade80] mb-2">SIDEBET · PREDICTION MARKETS</p>
+        <p className="text-[11px] font-mono font-bold text-[#4ade80] mb-2">
+          {variant === 'discover' ? 'SIDEBET · DISCOVER MARKETS & PVP' : 'SIDEBET · PREDICTION MARKETS'}
+        </p>
         <h1 className="text-3xl font-extrabold text-white font-display">
           Predict. Trade. <span className="text-[#4ade80]">Settle Onchain.</span>
         </h1>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => (authenticated ? setShowCreate(true) : void login())}
-            className="inline-flex items-center gap-2 rounded-full bg-[#22c55e] px-5 py-2.5 text-xs font-bold text-black"
-          >
-            <Plus size={14} /> Create Market
-          </button>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {!authenticated ? (
+            <WalletAuthButton variant="inline" showEmailFallback />
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => openDepositSheet({ initialTab: 'deposit' })}
+                className="inline-flex items-center gap-2 rounded-full bg-[#22c55e] hover:bg-[#16a34a] px-5 py-2.5 text-xs font-extrabold text-black whitespace-nowrap shrink-0"
+              >
+                <Gift size={14} />
+                <span>{bonusEligible ? 'Deposit & Get +50% Bonus' : 'Instant Deposit'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCreate(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#121820] hover:bg-[#18222b] px-4 py-2.5 text-xs font-bold text-white whitespace-nowrap shrink-0"
+              >
+                <Plus size={14} /> Create Market
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setShowAdmin(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#121820] px-4 py-2.5 text-xs font-semibold text-slate-300"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#121820] px-4 py-2.5 text-xs font-semibold text-slate-300 whitespace-nowrap shrink-0"
           >
             <ShieldCheck size={14} className="text-[#4ade80]" /> Admin Settle
           </button>

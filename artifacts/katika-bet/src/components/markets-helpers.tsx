@@ -1,6 +1,7 @@
 import { Bitcoin, Landmark, Trophy, Sparkles, Coins } from 'lucide-react';
 
-export const QUICK_STAKE_CHIPS = [0.05, 0.1, 0.25, 0.5, 1] as const;
+export const QUICK_STAKE_CHIPS = [0.01, 0.02, 0.05, 0.1, 0.25] as const;
+export const QUICK_USD_CHIPS = [1, 2, 5, 10, 25] as const;
 
 export const MARKET_CATEGORIES = [
   'All',

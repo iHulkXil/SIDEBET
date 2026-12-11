@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
   Compass,
@@ -12,12 +12,9 @@ import {
   Swords,
   Lock,
   Plus,
-  Copy,
-  Check,
-  X,
+  Gift,
 } from 'lucide-react';
-import { usePrivy, useWallets as useEvmWallets } from '@privy-io/react-auth';
-import { useWallets } from '@privy-io/react-auth/solana';
+import { usePrivy } from '@privy-io/react-auth';
 import { WalletAuthButton } from '@/components/wallet-auth';
 import { SidebetLogo } from '@/components/katika-logo';
 import { NotificationsMenu } from '@/components/notifications-menu';
@@ -25,6 +22,7 @@ import { useSidebetAuth } from '@/lib/auth';
 import { useUserAvatar } from '@/lib/avatar';
 import { useUserWalletBalance } from '@/lib/balance';
 import { useKyc } from '@/lib/kyc';
+import { useDepositSheet } from '@/lib/deposit-sheet';
 import { AirtelOfferBanner } from '@/components/airtel-offer-banner';
 
 const navItems = [
@@ -59,104 +57,21 @@ function isActive(href: string, location: string) {
   return location === href || location.startsWith(href + '/');
 }
 
-function DepositAddressModal({
-  open,
-  onClose,
-  solAddress,
-  evmAddress,
-}: {
-  open: boolean;
-  onClose: () => void;
-  solAddress?: string;
-  evmAddress?: string;
-}) {
-  const [copied, setCopied] = useState<'sol' | 'evm' | null>(null);
-
-  if (!open) return null;
-
-  const copy = (addr: string, which: 'sol' | 'evm') => {
-    navigator.clipboard.writeText(addr);
-    setCopied(which);
-    setTimeout(() => setCopied(null), 2000);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-md rounded-3xl border border-white/[0.1] bg-[#0D1217] p-6 text-slate-100 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-bold text-white">Deposit Address</h3>
-          <button type="button" onClick={onClose} className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white">
-            <X size={16} />
-          </button>
-        </div>
-        <p className="text-xs text-slate-400 mb-4">Send funds to your assigned address to fund your SIDEBET wallet.</p>
-
-        {solAddress && (
-          <div className="mb-3 rounded-2xl border border-white/10 bg-[#0E1318] p-3">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Solana</div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-slate-200 break-all flex-1">{solAddress}</span>
-              <button
-                type="button"
-                onClick={() => copy(solAddress, 'sol')}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 hover:bg-white/20"
-              >
-                {copied === 'sol' ? <Check size={14} className="text-[#4ade80]" /> : <Copy size={14} />}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {evmAddress && (
-          <div className="rounded-2xl border border-white/10 bg-[#0E1318] p-3">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">EVM</div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-slate-200 break-all flex-1">{evmAddress}</span>
-              <button
-                type="button"
-                onClick={() => copy(evmAddress, 'evm')}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 hover:bg-white/20"
-              >
-                {copied === 'evm' ? <Check size={14} className="text-[#4ade80]" /> : <Copy size={14} />}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {!solAddress && !evmAddress && (
-          <p className="text-xs text-slate-500">Connect a wallet to see your deposit address.</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function LayoutShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  const { authenticated, user } = usePrivy();
+  const { authenticated } = usePrivy();
   const { openAuthModal } = useSidebetAuth();
-  const { wallets: solWallets } = useWallets();
-  const { wallets: evmWallets } = useEvmWallets();
-  const { isKycComplete, record, setOnboardingOpen } = useKyc();
+  const { record } = useKyc();
   const { avatarUrl } = useUserAvatar();
-  const { balance } = useUserWalletBalance();
-  const [depositOpen, setDepositOpen] = useState(false);
+  const { balance, bonusEligible } = useUserWalletBalance();
+  const { openDepositSheet } = useDepositSheet();
 
-  const navUnlocked = Boolean(authenticated && isKycComplete);
-  const solAddress = solWallets?.[0]?.address;
-  const evmAddress = evmWallets?.[0]?.address || user?.wallet?.address;
+  const navUnlocked = Boolean(authenticated);
 
   const handleLockedNav = (e: React.MouseEvent, href: string) => {
     if (!navUnlocked && href !== '/') {
       e.preventDefault();
-      if (!authenticated) {
-        openAuthModal();
-      } else {
-        setOnboardingOpen(true);
-      }
+      openAuthModal();
     }
   };
 
@@ -195,7 +110,7 @@ export function LayoutShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={locked ? '/' : item.href}
                   onClick={(e) => handleLockedNav(e, item.href)}
-                  title={!authenticated ? 'Sign in to unlock navigation' : locked ? 'Complete KYC to unlock navigation' : item.label}
+                  title={!authenticated ? 'Sign in to unlock navigation' : item.label}
                   className={`group relative flex items-center gap-3 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 ${
                     active
                       ? 'bg-[#141C24] text-white shadow-sm border border-white/[0.08]'
@@ -223,15 +138,21 @@ export function LayoutShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
 
-        {authenticated && !isKycComplete ? (
-          <div className="rounded-2xl border border-amber-500/30 bg-[#18130B] p-3.5 space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-              <Lock size={13} className="text-amber-400" />
-              <span>Level 1 Verification Required</span>
+        {authenticated && bonusEligible ? (
+          <div className="rounded-2xl border border-[#22c55e]/30 bg-[#0F1B14] p-3.5 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#4ade80]">
+              <Gift size={13} />
+              <span>+50% First-Deposit Match</span>
             </div>
-            <p className="text-[11px] text-slate-300 leading-relaxed">Enter your name, DOB & address to unlock full trading and PvP.</p>
-            <button type="button" onClick={() => setOnboardingOpen(true)} className="w-full rounded-xl bg-[#22c55e] hover:bg-[#16a34a] py-2 text-xs font-extrabold text-black transition-all">
-              Complete Level 1 KYC
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              Deposit via Stars, Card, or SOL/ETH for up to $25 bonus &amp; verified payouts.
+            </p>
+            <button
+              type="button"
+              onClick={() => openDepositSheet({ initialTab: 'deposit' })}
+              className="w-full rounded-xl bg-[#22c55e] hover:bg-[#16a34a] py-2 text-xs font-extrabold text-black transition-all"
+            >
+              Deposit &amp; Claim +50%
             </button>
           </div>
         ) : authenticated ? (
@@ -243,9 +164,15 @@ export function LayoutShell({ children }: { children: ReactNode }) {
             <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#080C0F]">
               <div className="h-full w-full rounded-full bg-gradient-to-r from-[#22c55e] via-[#4ade80] to-[#facc15]" />
             </div>
-            <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+            <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono tabular-nums">
               <span>${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              <Link href="/wallet" className="text-[#4ade80] hover:underline">Top up</Link>
+              <button
+                type="button"
+                onClick={() => openDepositSheet({ initialTab: 'deposit' })}
+                className="text-[#4ade80] hover:underline"
+              >
+                + Top up
+              </button>
             </div>
             {record?.airtelBonusStatus !== 'claimed' && (
               <Link href="/profile" className="block rounded-xl border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/15 transition-colors">
@@ -287,16 +214,16 @@ export function LayoutShell({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-2.5 ml-auto md:ml-0">
               {authenticated && (
                 <>
-                  {/* Balance + Deposit button */}
+                  {/* Balance + 1-Tap Deposit Sheet Trigger */}
                   <div className="flex items-center rounded-full border border-emerald-500/30 bg-[#0F1713] shadow-[0_0_12px_rgba(34,197,94,0.15)]">
-                    <Link href="/wallet" className="flex items-center gap-2 px-3.5 py-1.5 text-xs font-mono font-bold text-white hover:text-[#4ade80] transition-all">
+                    <Link href="/wallet" className="flex items-center gap-2 px-3.5 py-1.5 text-xs font-mono font-bold text-white hover:text-[#4ade80] transition-all tabular-nums">
                       <div className="h-2 w-2 rounded-full bg-[#22c55e] animate-pulse" />
                       <span>${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </Link>
                     <button
                       type="button"
-                      onClick={() => setDepositOpen(true)}
-                      title="Deposit"
+                      onClick={() => openDepositSheet({ initialTab: 'deposit' })}
+                      title="Instant Deposit"
                       className="grid h-7 w-7 place-items-center rounded-full bg-[#22c55e] text-black hover:bg-[#16a34a] transition-colors mr-0.5"
                     >
                       <Plus size={14} />
@@ -367,8 +294,6 @@ export function LayoutShell({ children }: { children: ReactNode }) {
           })}
         </div>
       </nav>
-
-      <DepositAddressModal open={depositOpen} onClose={() => setDepositOpen(false)} solAddress={solAddress} evmAddress={evmAddress} />
     </div>
   );
 }

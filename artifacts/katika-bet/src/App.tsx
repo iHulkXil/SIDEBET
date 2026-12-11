@@ -16,7 +16,9 @@ import { PotWheelGamePage } from '@/components/pot-wheel-game';
 import { PenaltyShootoutPage } from '@/components/penalty-shootout';
 import { GlobalChatPage } from '@/components/global-chat';
 import { KycOnboardingModal } from '@/components/kyc-onboarding-modal';
-import { KycProvider, useKyc } from '@/lib/kyc';
+import { DepositSheet } from '@/components/deposit-sheet';
+import { KycProvider } from '@/lib/kyc';
+import { DepositSheetProvider } from '@/lib/deposit-sheet';
 import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { initTelegramWebApp, getStartParam } from '@/lib/telegram';
 
@@ -51,10 +53,9 @@ function NotFoundPage() {
 
 function Router() {
   const { ready, authenticated } = usePrivy();
-  const { isKycComplete, loading: kycLoading } = useKyc();
   const [location, setLocation] = useLocation();
 
-  const unlocked = Boolean(authenticated && isKycComplete);
+  const unlocked = Boolean(authenticated);
 
   useEffect(() => {
     initTelegramWebApp();
@@ -87,12 +88,12 @@ function Router() {
   }, [unlocked, setLocation]);
 
   useEffect(() => {
-    if (ready && !kycLoading && !unlocked && location !== '/') {
+    if (ready && !unlocked && location !== '/') {
       setLocation('/');
     }
-  }, [ready, kycLoading, unlocked, location, setLocation]);
+  }, [ready, unlocked, location, setLocation]);
 
-  // Until signed in and KYC verified, users remain strictly on the Discover page showing Markets + PvP
+  // Until signed in, users remain on the Discover page showing Markets + PvP
   if (!unlocked) {
     return (
       <ErrorRouted>
@@ -148,12 +149,15 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <KycProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-            <LayoutShell>
-              <Router />
-            </LayoutShell>
-            <KycOnboardingModal />
-          </WouterRouter>
+          <DepositSheetProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+              <LayoutShell>
+                <Router />
+              </LayoutShell>
+              <KycOnboardingModal />
+              <DepositSheet />
+            </WouterRouter>
+          </DepositSheetProvider>
           <Toaster />
         </KycProvider>
       </TooltipProvider>

@@ -19,6 +19,7 @@ import { usePrivy } from '@privy-io/react-auth';
 import { WalletAuthButton } from '@/components/wallet-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useUserWalletBalance } from '@/lib/balance';
+import { useDepositSheet } from '@/lib/deposit-sheet';
 import { useKyc } from '@/lib/kyc';
 import { pushNotification } from '@/lib/notifications';
 import { AssetManager } from '@/games/penalty/assets/AssetManager';
@@ -54,8 +55,9 @@ function FlagBadge({ colors }: { colors: [string, string, string] }) {
 }
 
 export function PenaltyShootoutPage() {
-  const { user, authenticated, login, getAccessToken } = usePrivy();
+  const { user, authenticated, getAccessToken } = usePrivy();
   const { balance, setBalance, refreshBalance } = useUserWalletBalance();
+  const { openDepositSheet } = useDepositSheet();
   const { recordGamePlay } = useKyc();
   const { toast } = useToast();
 
@@ -107,7 +109,7 @@ export function PenaltyShootoutPage() {
   // SIDEBET PvP wager state (server-synced USD balance ledger)
   const [wagerMode, setWagerMode] = useState<'practice' | 'pvp'>('practice');
   const [selectedCrypto, setSelectedCrypto] = useState<CryptoType>('SOL');
-  const [stakeUsd, setStakeUsd] = useState<number>(10);
+  const [stakeUsd, setStakeUsd] = useState<number>(5);
   const [lockingStake, setLockingStake] = useState<boolean>(false);
 
   // Active match runtime state
@@ -443,6 +445,14 @@ export function PenaltyShootoutPage() {
     if (wagerMode === 'pvp') {
       if (safeStakeUsd <= 0) {
         toast({ title: 'Invalid Stake', description: 'Enter a stake above $0.', variant: 'destructive' });
+        return;
+      }
+      if (authenticated && balance < safeStakeUsd) {
+        openDepositSheet({
+          initialTab: 'deposit',
+          suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
+          reason: `Top up to kick off $${safeStakeUsd} Penalty Shootout`,
+        });
         return;
       }
       setLockingStake(true);
@@ -1055,7 +1065,7 @@ export function PenaltyShootoutPage() {
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5">
-                  {[5, 10, 25, 50].map((amt) => (
+                  {[2, 5, 10, 25].map((amt) => (
                     <button
                       key={amt}
                       type="button"
@@ -1070,6 +1080,27 @@ export function PenaltyShootoutPage() {
                     </button>
                   ))}
                 </div>
+
+                {authenticated && balance < safeStakeUsd && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px]">
+                    <span className="text-amber-100">
+                      Need <strong className="font-mono text-white">${safeStakeUsd}</strong> · Bal ${balance.toFixed(2)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openDepositSheet({
+                          initialTab: 'deposit',
+                          suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
+                          reason: `Top up to stake $${safeStakeUsd} on Penalty Shootout`,
+                        })
+                      }
+                      className="rounded-lg bg-[#22C55E] hover:bg-[#16A34A] px-2.5 py-1 text-[11px] font-extrabold text-black whitespace-nowrap shrink-0"
+                    >
+                      Top Up (+${Math.max(1, Number((safeStakeUsd - balance).toFixed(2))).toFixed(2)})
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between text-xs font-mono text-slate-300 pt-1 tabular-nums">
                   <span>

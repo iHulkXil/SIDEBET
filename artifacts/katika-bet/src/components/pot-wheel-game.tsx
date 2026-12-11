@@ -23,6 +23,8 @@ import { usePrivy } from '@privy-io/react-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useUserAvatar } from '@/lib/avatar';
 import { useUserWalletBalance } from '@/lib/balance';
+import { useDepositSheet } from '@/lib/deposit-sheet';
+import { useSidebetAuth } from '@/lib/auth';
 import { useKyc } from '@/lib/kyc';
 import { pushNotification } from '@/lib/notifications';
 
@@ -72,15 +74,19 @@ const CELEBRATE_DURATION_MS = 6000; // 6 seconds win celebration
 
 export function PotWheelGamePage() {
   const [, setLocation] = useLocation();
-  const { user, getAccessToken } = usePrivy();
+  const { authenticated, user, getAccessToken } = usePrivy();
+  const { openAuthModal } = useSidebetAuth();
+  const { openDepositSheet } = useDepositSheet();
   const { toast } = useToast();
   const { avatarUrl } = useUserAvatar();
   const { recordGamePlay } = useKyc();
   const settledRoundRef = useRef<number | null>(null);
+  const wheelEscrowKeysRef = useRef<string[]>([]);
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [selectedCrypto, setSelectedCrypto] = useState<CryptoType>('SOL');
-  const [stakeInput, setStakeInput] = useState<number>(25);
+  const [stakeInput, setStakeInput] = useState<number>(5);
+  const [lockingStake, setLockingStake] = useState<boolean>(false);
   const { balance: walletBalance, setBalance: setWalletBalance } = useUserWalletBalance();
 
   // Cycle state
@@ -295,27 +301,39 @@ export function PotWheelGamePage() {
           }
 
           if (userEntry) {
+            const keysToSettle =
+              wheelEscrowKeysRef.current.length > 0
+                ? [...wheelEscrowKeysRef.current]
+                : [`wheel-${currentRoundId}`];
+            wheelEscrowKeysRef.current = [];
+
             void (async () => {
               try {
                 const token = await getAccessToken();
                 if (!token) return;
-                await fetch('/api/pvp/auto-settle', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                  },
-                  body: JSON.stringify({
-                    matchKey: `wheel-${currentRoundId}`,
-                    game: 'wheel',
-                    stakeUsd: userEntry.stakeUsd,
-                    cryptoType: userEntry.cryptoType,
-                    cryptoAmount: userEntry.cryptoAmount,
-                    won: Boolean(winner.isUser),
-                    payoutUsd: winner.isUser ? Number(netPrizeUsd.toFixed(2)) : 0,
-                    rakeUsd: Number(rakeUsd.toFixed(2)),
-                  }),
-                });
+                for (let idx = 0; idx < keysToSettle.length; idx++) {
+                  const res = await fetch('/api/pvp/auto-settle', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({
+                      matchKey: keysToSettle[idx],
+                      game: 'wheel',
+                      stakeUsd: userEntry.stakeUsd,
+                      cryptoType: userEntry.cryptoType,
+                      cryptoAmount: userEntry.cryptoAmount,
+                      won: Boolean(winner.isUser) && idx === 0,
+                      payoutUsd: winner.isUser && idx === 0 ? Number(netPrizeUsd.toFixed(2)) : 0,
+                      rakeUsd: idx === 0 ? Number(rakeUsd.toFixed(2)) : 0,
+                    }),
+                  });
+                  const data = await res.json().catch(() => null);
+                  if (res.ok && typeof data?.balanceUsd === 'number') {
+                    setWalletBalance(data.balanceUsd, true);
+                  }
+                }
               } catch {
                 // ignore
               }
@@ -485,17 +503,22 @@ export function PotWheelGamePage() {
   }, [playerShares, currentWheelRotation, totalPotUsd, players.length]);
 
   // Handle User Staking into Pot
-  const handleStake = () => {
+  const handleStake = async () => {
+    if (lockingStake) return;
+    if (!authenticated) {
+      openAuthModal();
+      return;
+    }
     if (stakeInput <= 0) {
       toast({ title: 'Invalid Stake', description: 'Enter an amount greater than 0', variant: 'destructive' });
       return;
     }
 
     if (walletBalance < stakeInput) {
-      toast({
-        title: 'Insufficient Balance',
-        description: `You have $${walletBalance.toFixed(2)}. Deposit more crypto to join the pot!`,
-        variant: 'destructive',
+      openDepositSheet({
+        initialTab: 'deposit',
+        suggestedUsd: Math.max(1, Number((stakeInput - walletBalance).toFixed(2))),
+        reason: `Top up to enter $${stakeInput} into Wheel Round #${currentRoundId}`,
       });
       return;
     }
@@ -509,11 +532,51 @@ export function PotWheelGamePage() {
       return;
     }
 
-    // Deduct balance
-    const newBal = walletBalance - stakeInput;
-    setWalletBalance(newBal);
-
     const cryptoEq = Number((stakeInput / CRYPTO_RATES[selectedCrypto]).toFixed(selectedCrypto === 'BTC' ? 5 : selectedCrypto === 'ETH' ? 4 : 2));
+    const entryKey = `wheel-${currentRoundId}-${Date.now()}`;
+    setLockingStake(true);
+    try {
+      const token = await getAccessToken().catch(() => null);
+      if (!token) {
+        openAuthModal();
+        return;
+      }
+      const res = await fetch('/api/pvp/stake', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          matchKey: entryKey,
+          game: 'wheel',
+          stakeUsd: stakeInput,
+          cryptoType: selectedCrypto,
+          cryptoAmount: cryptoEq,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (typeof data?.balanceUsd === 'number') setWalletBalance(data.balanceUsd, true);
+        toast({
+          title: 'Insufficient Balance',
+          description: data?.error || 'Deposit funds to enter this pot.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      if (typeof data?.balanceUsd === 'number') {
+        setWalletBalance(data.balanceUsd, true);
+      } else {
+        setWalletBalance(Math.max(0, walletBalance - stakeInput));
+      }
+      wheelEscrowKeysRef.current.push(typeof data?.matchKey === 'string' ? data.matchKey : entryKey);
+    } catch {
+      toast({ title: 'Stake Failed', description: 'Could not lock stake on server.', variant: 'destructive' });
+      return;
+    } finally {
+      setLockingStake(false);
+    }
 
     // Update or add user to players list
     setPlayers((prev) => {
@@ -738,13 +801,13 @@ export function PotWheelGamePage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-2 mb-3">
-                {[10, 25, 50, 100].map((val) => (
+              <div className="grid grid-cols-5 gap-1.5 mb-3">
+                {[2, 5, 10, 25, 50].map((val) => (
                   <button
                     key={val}
                     type="button"
                     onClick={() => setStakeInput(val)}
-                    className={`py-2 rounded-xl border text-xs font-mono font-bold transition-all ${
+                    className={`py-2 rounded-xl border text-xs font-mono font-bold transition-all tabular-nums ${
                       stakeInput === val
                         ? 'border-[#22C55E] bg-[#121B16] text-[#4ADE80] ring-1 ring-[#22C55E]/40'
                         : 'border-white/[0.08] bg-[#121820] text-slate-300 hover:border-white/20'
@@ -770,20 +833,44 @@ export function PotWheelGamePage() {
               </div>
             </div>
 
+            {walletBalance < stakeInput && stakeInput > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs">
+                <span className="text-amber-100">
+                  Need <strong className="font-mono text-white">${stakeInput.toFixed(2)}</strong> · bal{' '}
+                  <strong className="font-mono text-white">${walletBalance.toFixed(2)}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openDepositSheet({
+                      initialTab: 'deposit',
+                      suggestedUsd: Math.max(1, Number((stakeInput - walletBalance).toFixed(2))),
+                      reason: `Top up to enter $${stakeInput} Wheel pot`,
+                    })
+                  }
+                  className="rounded-xl bg-[#22C55E] hover:bg-[#16A34A] px-3 py-1.5 text-[11px] font-extrabold text-black whitespace-nowrap shrink-0"
+                >
+                  Top Up (+${Math.max(1, Number((stakeInput - walletBalance).toFixed(2))).toFixed(2)})
+                </button>
+              </div>
+            )}
+
             {/* Stake CTA Button */}
             <button
               type="button"
-              disabled={phase !== 'BETTING' || timeRemainingMs < 5000}
-              onClick={handleStake}
+              disabled={lockingStake || phase !== 'BETTING' || timeRemainingMs < 5000}
+              onClick={() => void handleStake()}
               className={`w-full rounded-2xl py-3.5 text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 ${
-                phase !== 'BETTING' || timeRemainingMs < 5000
+                lockingStake || phase !== 'BETTING' || timeRemainingMs < 5000
                   ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
                   : 'bg-[#22C55E] hover:bg-[#16A34A] text-black shadow-[#22C55E]/20 hover:scale-[1.01] active:scale-[0.98]'
               }`}
             >
               <Zap size={15} />
               <span>
-                {phase !== 'BETTING'
+                {lockingStake
+                  ? 'LOCKING STAKE...'
+                  : phase !== 'BETTING'
                   ? 'BETS LOCKED (SPINNING)'
                   : userPlayer
                   ? `ADD $${stakeInput} TO EXPAND SLICE`
