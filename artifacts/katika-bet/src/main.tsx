@@ -39,37 +39,61 @@ const solanaRpcs = (
       }
 ) as NonNullable<PrivyClientConfig['solana']>['rpcs'];
 
-createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary>
-    <PrivyProvider
-      appId={privyAppId}
-      config={{
-        loginMethodsAndOrder: {
-          primary: ['telegram', 'google'],
-          overflow: ['email'],
-        },
-        appearance: {
-          theme: 'dark',
-          accentColor: '#22C55E',
-          showWalletLoginFirst: false,
-          walletChainType: 'ethereum-and-solana',
-        },
-        defaultChain: base,
-        supportedChains: [base, mainnet, arbitrum, polygon],
-        embeddedWallets: {
-          ethereum: { createOnLogin: 'all-users' },
-          solana: { createOnLogin: 'all-users' },
-        },
-        solana: {
-          rpcs: solanaRpcs,
-        },
-      }}
-    >
-      <SidebetAuthProvider>
-        <ServerSessionSync>
-          <App />
-        </ServerSessionSync>
-      </SidebetAuthProvider>
-    </PrivyProvider>
-  </ErrorBoundary>,
-);
+const rootEl = document.getElementById('root');
+if (!rootEl) {
+  throw new Error('SIDEBET root element missing');
+}
+
+function signalReady() {
+  try {
+    window.dispatchEvent(new Event('sidebet-ready'));
+    const hide = (window as unknown as { __SIDEBET_HIDE_SPLASH__?: () => void }).__SIDEBET_HIDE_SPLASH__;
+    if (typeof hide === 'function') hide();
+  } catch {
+    /* ignore */
+  }
+}
+
+try {
+  createRoot(rootEl).render(
+    <ErrorBoundary>
+      <PrivyProvider
+        appId={privyAppId}
+        config={{
+          loginMethodsAndOrder: {
+            primary: ['telegram', 'google'],
+            overflow: ['email'],
+          },
+          appearance: {
+            theme: 'dark',
+            accentColor: '#22C55E',
+            showWalletLoginFirst: false,
+            walletChainType: 'ethereum-and-solana',
+          },
+          defaultChain: base,
+          supportedChains: [base, mainnet, arbitrum, polygon],
+          embeddedWallets: {
+            ethereum: { createOnLogin: 'all-users' },
+            solana: { createOnLogin: 'all-users' },
+          },
+          solana: {
+            rpcs: solanaRpcs,
+          },
+        }}
+      >
+        <SidebetAuthProvider>
+          <ServerSessionSync>
+            <App />
+          </ServerSessionSync>
+        </SidebetAuthProvider>
+      </PrivyProvider>
+    </ErrorBoundary>,
+  );
+  // Hide HTML splash once React tree is committed
+  requestAnimationFrame(() => signalReady());
+  setTimeout(signalReady, 1200);
+} catch (err) {
+  console.error('SIDEBET boot failed', err);
+  const msg = document.getElementById('boot-msg');
+  if (msg) msg.textContent = 'Boot failed: ' + (err instanceof Error ? err.message : String(err));
+}
