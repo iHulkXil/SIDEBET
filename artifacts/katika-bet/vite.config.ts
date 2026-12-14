@@ -118,6 +118,33 @@ export default defineConfig({
   build: {
     outDir: path.resolve(__dirname, 'dist/public'),
     emptyOutDir: true,
+    target: 'es2020',
+    cssCodeSplit: true,
+    sourcemap: false,
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('@privy-io') || id.includes('@walletconnect') || id.includes('@coinbase') || id.includes('@base-org')) {
+            return 'wallet-vendor';
+          }
+          if (id.includes('@solana') || id.includes('@noble') || id.includes('bs58')) {
+            return 'solana-vendor';
+          }
+          if (id.includes('three') || id.includes('@react-three')) {
+            return 'three-vendor';
+          }
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) {
+            return 'react-vendor';
+          }
+          if (id.includes('@tanstack') || id.includes('wouter') || id.includes('lucide-react')) {
+            return 'ui-vendor';
+          }
+          return 'vendor';
+        },
+      },
+    },
   },
   server: {
     port,
