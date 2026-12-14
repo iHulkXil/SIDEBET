@@ -35,13 +35,29 @@ async function startServer() {
 
   // Vite integration
   if (process.env.NODE_ENV !== "production") {
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      configFile: path.resolve(currentDir, "artifacts/katika-bet/vite.config.ts"),
-      server: { middlewareMode: true, hmr: false },
-      appType: "spa",
+    let viteMiddleware: express.RequestHandler | null = null;
+    const viteReadyPromise = (async () => {
+      const { createServer: createViteServer } = await import("vite");
+      const vite = await createViteServer({
+        configFile: path.resolve(currentDir, "artifacts/katika-bet/vite.config.ts"),
+        server: { middlewareMode: true, hmr: false },
+        appType: "spa",
+      });
+      viteMiddleware = vite.middlewares;
+      return vite.middlewares;
+    })().catch((err) => {
+      console.error("Failed to initialize Vite dev middleware:", err);
+      throw err;
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      try {
+        const mw = viteMiddleware ?? (await viteReadyPromise);
+        mw(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distPath = resolveDistPath();
     console.log(`Serving static files from ${distPath}`);

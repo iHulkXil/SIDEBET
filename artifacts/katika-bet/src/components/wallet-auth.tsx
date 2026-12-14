@@ -48,6 +48,7 @@ type WalletAuthButtonProps = {
   compact?: boolean;
   hideAddress?: boolean;
   variant?: 'inline' | 'stacked';
+  size?: 'default' | 'sm';
   showEmailFallback?: boolean;
   mode?: 'signin' | 'signup';
   className?: string;
@@ -57,6 +58,7 @@ export function WalletAuthButton({
   compact = false,
   hideAddress = false,
   variant = 'inline',
+  size = 'default',
   showEmailFallback = false,
   mode = 'signin',
   className = '',
@@ -110,18 +112,23 @@ export function WalletAuthButton({
   }
 
   if (variant === 'stacked') {
+    const isSmall = size === 'sm';
     return (
-      <div className={`flex flex-col gap-2.5 ${className}`}>
+      <div className={`flex flex-col ${isSmall ? 'gap-2' : 'gap-2.5'} ${className}`}>
         <button
           type="button"
           disabled={isBusy}
           onClick={() => void loginWithTelegram()}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#007BB8] hover:bg-[#006AA0] disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-[#007BB8]/25 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+          className={`inline-flex w-full items-center justify-center rounded-xl bg-[#007BB8] hover:bg-[#006AA0] disabled:opacity-60 font-bold text-white shadow-md shadow-[#007BB8]/25 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 ${
+            isSmall
+              ? 'min-h-[35px] gap-2 px-3 py-1.5 text-[11px]'
+              : 'min-h-[44px] gap-2.5 px-4 py-2.5 text-xs'
+          }`}
         >
           {activeProvider === 'telegram' ? (
-            <Loader2 size={15} className="animate-spin shrink-0" />
+            <Loader2 size={isSmall ? 12 : 15} className="animate-spin shrink-0" />
           ) : (
-            <TelegramGlyph className="h-4 w-4 shrink-0" />
+            <TelegramGlyph className={isSmall ? 'h-3 w-3 shrink-0' : 'h-4 w-4 shrink-0'} />
           )}
           <span>
             {isAutoAuthenticating
@@ -134,12 +141,16 @@ export function WalletAuthButton({
           type="button"
           disabled={isBusy}
           onClick={() => void loginWithGoogle()}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+          className={`inline-flex w-full items-center justify-center rounded-xl bg-white hover:bg-slate-100 disabled:opacity-60 font-bold text-slate-950 shadow-sm active:scale-[0.98] transition-all whitespace-nowrap shrink-0 ${
+            isSmall
+              ? 'min-h-[35px] gap-2 px-3 py-1.5 text-[11px]'
+              : 'min-h-[44px] gap-2.5 px-4 py-2.5 text-xs'
+          }`}
         >
           {activeProvider === 'google' ? (
-            <Loader2 size={15} className="animate-spin text-slate-900 shrink-0" />
+            <Loader2 size={isSmall ? 12 : 15} className="animate-spin text-slate-900 shrink-0" />
           ) : (
-            <GoogleGlyph className="h-4 w-4 shrink-0" />
+            <GoogleGlyph className={isSmall ? 'h-3 w-3 shrink-0' : 'h-4 w-4 shrink-0'} />
           )}
           <span>{verb} with Google</span>
         </button>
@@ -149,9 +160,11 @@ export function WalletAuthButton({
             type="button"
             disabled={isBusy}
             onClick={() => void loginWithEmail()}
-            className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap"
+            className={`inline-flex w-full items-center justify-center gap-1.5 font-medium text-slate-400 hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap ${
+              isSmall ? 'min-h-[28px] text-[10px]' : 'min-h-[36px] text-[11px]'
+            }`}
           >
-            <Mail size={12} className="shrink-0" />
+            <Mail size={isSmall ? 10 : 12} className="shrink-0" />
             <span>or continue with Email</span>
           </button>
         )}

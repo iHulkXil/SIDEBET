@@ -14,7 +14,6 @@ import { useSidebetAuth } from '@/lib/auth';
 import { useDepositSheet } from '@/lib/deposit-sheet';
 import { useSearch } from 'wouter';
 import { AdminResolveModal } from '@/components/admin-resolve-modal';
-import { WalletAuthButton } from '@/components/wallet-auth';
 import { MARKET_CATEGORIES, MarketIcon } from '@/components/markets-helpers';
 import { OrderTicket } from '@/components/order-ticket';
 
@@ -206,9 +205,7 @@ export function MarketsHome({
           Predict. Trade. <span className="text-[#4ade80]">Settle Onchain.</span>
         </h1>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          {!authenticated ? (
-            <WalletAuthButton variant="inline" showEmailFallback />
-          ) : (
+          {authenticated && (
             <>
               <button
                 type="button"

@@ -191,13 +191,13 @@ export function LayoutShell({ children }: { children: ReactNode }) {
             )}
           </div>
         ) : (
-          <div className="rounded-2xl border border-white/5 bg-[#121820] p-3.5 space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-              <Lock size={13} className="text-[#4ade80]" />
+          <div className="rounded-2xl border border-white/5 bg-[#121820] p-3 space-y-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+              <Lock size={12} className="text-[#4ade80]" />
               <span>Discover Mode</span>
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">Sign in with Telegram or Google to trade live markets &amp; join PvP.</p>
-            <WalletAuthButton variant="stacked" showEmailFallback className="w-full" />
+            <p className="text-[10px] text-slate-400 leading-relaxed">Sign in with Telegram or Google to trade live markets &amp; join PvP.</p>
+            <WalletAuthButton variant="stacked" size="sm" showEmailFallback className="w-full" />
           </div>
         )}
       </aside>
