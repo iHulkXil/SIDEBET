@@ -56,6 +56,15 @@ export default defineConfig({
   },
   plugins: [react(), tailwindcss(), safeIframeWalletSdkPlugin()],
   optimizeDeps: {
+    holdUntilCrawlEnd: true,
+    include: [
+      'react',
+      'react-dom',
+      'wouter',
+      'lucide-react',
+      '@tanstack/react-query',
+      '@privy-io/react-auth',
+    ],
     esbuildOptions: {
       plugins: [
         {

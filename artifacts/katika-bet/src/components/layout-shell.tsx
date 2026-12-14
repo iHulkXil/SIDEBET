@@ -13,6 +13,8 @@ import {
   Lock,
   Plus,
   Gift,
+  Trophy,
+  User,
 } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
 import { WalletAuthButton } from '@/components/wallet-auth';
@@ -27,6 +29,7 @@ import { AirtelOfferBanner } from '@/components/airtel-offer-banner';
 
 const navItems = [
   { href: '/', label: 'Discover', icon: Compass },
+  { href: '/sportsbook', label: 'Sportsbook', icon: Trophy },
   { href: '/markets', label: 'Markets', icon: Flame },
   { href: '/pvp', label: 'PvP Arena', icon: Swords },
   { href: '/my-bets', label: 'My Bets', icon: Receipt },
@@ -36,19 +39,26 @@ const navItems = [
 
 const mobileBottomNav = [
   { href: '/', label: 'Discover', icon: Compass },
+  { href: '/sportsbook', label: 'Sports', icon: Trophy },
   { href: '/markets', label: 'Markets', icon: Flame },
   { href: '/pvp', label: 'PvP', icon: Swords },
   { href: '/wallet', label: 'Wallet', icon: Wallet },
-  { href: '/profile', label: 'Profile', icon: Settings },
 ];
 
 function isActive(href: string, location: string) {
   if (href === '/') return location === '/' || location === '/dashboard';
+  if (href === '/sportsbook') {
+    return (
+      location === '/sportsbook' ||
+      location.startsWith('/sportsbook/') ||
+      location === '/sports'
+    );
+  }
   if (href === '/markets') {
     return (
       location === '/markets' ||
       location.startsWith('/markets/') ||
-      ['/sports', '/crypto', '/politics', '/finance', '/lifestyle', '/nigerian-politics', '/trending'].includes(location)
+      ['/crypto', '/politics', '/finance', '/lifestyle', '/nigerian-politics', '/trending'].includes(location)
     );
   }
   if (href === '/wallet') {
@@ -236,12 +246,20 @@ export function LayoutShell({ children }: { children: ReactNode }) {
                     <LayoutGrid size={15} />
                   </Link>
 
-                  {avatarUrl && (
-                    <Link href="/profile" className="relative cursor-pointer">
+                  {avatarUrl ? (
+                    <Link href="/profile" title="Profile & Settings" className="relative cursor-pointer">
                       <div className="h-9 w-9 overflow-hidden rounded-full border border-[#22c55e]/50 ring-2 ring-black/50">
                         <img src={avatarUrl} alt="Profile" className="h-full w-full object-cover" />
                       </div>
                       <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-[#22c55e] ring-2 ring-[#080C0F]" />
+                    </Link>
+                  ) : (
+                    <Link
+                      href="/profile"
+                      title="Profile & Settings"
+                      className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-[#121820] text-slate-300 hover:text-white hover:border-[#22c55e]/40 transition-colors"
+                    >
+                      <User size={15} />
                     </Link>
                   )}
                 </>

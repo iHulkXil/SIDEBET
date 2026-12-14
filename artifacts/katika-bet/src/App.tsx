@@ -17,8 +17,10 @@ import { PenaltyShootoutPage } from '@/components/penalty-shootout';
 import { GlobalChatPage } from '@/components/global-chat';
 import { KycOnboardingModal } from '@/components/kyc-onboarding-modal';
 import { DepositSheet } from '@/components/deposit-sheet';
+import { SportsbookPage } from '@/components/sportsbook-page';
 import { KycProvider } from '@/lib/kyc';
 import { DepositSheetProvider } from '@/lib/deposit-sheet';
+import { SportsbookProvider } from '@/lib/sportsbook';
 import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { initTelegramWebApp, getStartParam } from '@/lib/telegram';
 
@@ -108,6 +110,8 @@ function Router() {
         <Route path="/" component={Discover} />
         <Route path="/dashboard" component={Discover} />
         <Route path="/markets" component={Markets} />
+        <Route path="/sportsbook" component={SportsbookPage} />
+        <Route path="/sports" component={SportsbookPage} />
         <Route path="/pvp" component={PvPLobby} />
         <Route path="/games/pool" component={PoolGamePage} />
         <Route path="/pvp/pool" component={PoolGamePage} />
@@ -119,7 +123,6 @@ function Router() {
         <Route path="/pvp/penalty" component={PenaltyShootoutPage} />
         <Route path="/pvp/penalty/:id" component={PenaltyShootoutPage} />
         <Route path="/trending">{() => <MarketsHome defaultCategory="All" />}</Route>
-        <Route path="/sports">{() => <MarketsHome defaultCategory="Sports" />}</Route>
         <Route path="/crypto">{() => <MarketsHome defaultCategory="Crypto" />}</Route>
         <Route path="/politics">{() => <MarketsHome defaultCategory="Politics" />}</Route>
         <Route path="/nigerian-politics">{() => <MarketsHome defaultCategory="Nigerian Politics" />}</Route>
@@ -150,13 +153,15 @@ function App() {
       <TooltipProvider>
         <KycProvider>
           <DepositSheetProvider>
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-              <LayoutShell>
-                <Router />
-              </LayoutShell>
-              <KycOnboardingModal />
-              <DepositSheet />
-            </WouterRouter>
+            <SportsbookProvider>
+              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+                <LayoutShell>
+                  <Router />
+                </LayoutShell>
+                <KycOnboardingModal />
+                <DepositSheet />
+              </WouterRouter>
+            </SportsbookProvider>
           </DepositSheetProvider>
           <Toaster />
         </KycProvider>

@@ -8,6 +8,7 @@ import { logger } from "./lib/logger";
 const app: Express = express();
 
 app.use(
+  "/api",
   pinoHttp({
     logger,
     serializers: {
@@ -26,10 +27,10 @@ app.use(
     },
   }),
 );
-app.use(cors({ origin: true, credentials: true }));
-app.use(cookieParser());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use("/api", cors({ origin: true, credentials: true }));
+app.use("/api", cookieParser());
+app.use("/api", express.json());
+app.use("/api", express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 app.use("/api", (_req, res) => {

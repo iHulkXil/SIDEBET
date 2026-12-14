@@ -5,6 +5,9 @@ import path from "path";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { attachChatWebSocket } from "./routes/chat";
+import { ensureSportsbookAutoSettlerStarted } from "./lib/sportsbook-engine";
+
+ensureSportsbookAutoSettlerStarted();
 
 function resolveFrontendDist(): string | null {
   const candidates = [

@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'wouter';
-import { Clock, ArrowUpRight, Trophy, Loader2, Swords, ShieldCheck } from 'lucide-react';
+import { Clock, ArrowUpRight, Trophy, Loader2, Swords, ShieldCheck, RefreshCw } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
 import { fetchPositions, claimWinnings, type Position } from '@/lib/markets-api';
 import { useToast } from '@/hooks/use-toast';
 import { pushNotification } from '@/lib/notifications';
 import { SOL_USD_RATE, useUserWalletBalance } from '@/lib/balance';
 import { SOLANA_CLUSTER_NAME } from '@/lib/solana-config';
+import { useSportsbook } from '@/lib/sportsbook';
 
 type AutoPvpSettlement = {
   id: string;
@@ -23,6 +24,7 @@ type AutoPvpSettlement = {
 export function MyBets() {
   const { user, authenticated, getAccessToken } = usePrivy();
   const { balance, setBalance, refreshBalance } = useUserWalletBalance();
+  const { tickets: sportsTickets, ticketsLoading, refreshTickets } = useSportsbook();
   const { toast } = useToast();
   const [positions, setPositions] = useState<Position[]>([]);
   const [pvpSettlements, setPvpSettlements] = useState<AutoPvpSettlement[]>([]);
@@ -262,6 +264,110 @@ export function MyBets() {
           })}
         </div>
       )}
+
+      {/* Sportsbook Tickets (Auto-Settled) */}
+      <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
+          <div className="flex items-center gap-2">
+            <Trophy size={16} className="text-[#4ade80]" />
+            <h3 className="text-sm font-bold text-white">Sportsbook Tickets (Auto-Settled)</h3>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={ticketsLoading}
+              onClick={() => void refreshTickets(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#121820] px-2.5 py-1 text-[11px] font-semibold text-white hover:border-[#22c55e]/45 transition-colors"
+            >
+              <RefreshCw size={11} className={ticketsLoading ? 'animate-spin text-[#4ade80]' : ''} />
+              <span>Check Results</span>
+            </button>
+            <Link
+              href="/sportsbook"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] px-2.5 py-1 text-[11px] font-bold text-black transition-colors"
+            >
+              Sportsbook <ArrowUpRight size={11} />
+            </Link>
+          </div>
+        </div>
+
+        {sportsTickets.length === 0 ? (
+          <p className="text-xs text-slate-400">
+            No sportsbook tickets placed yet. Visit{' '}
+            <Link href="/sportsbook" className="text-[#4ade80] hover:underline">Sportsbook</Link>{' '}
+            to place Single or Multi Accumulator wagers with automated full-time settlement.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {sportsTickets.map((ticket) => (
+              <div
+                key={ticket.id}
+                className={`rounded-2xl border p-3.5 space-y-2 ${
+                  ticket.status === 'won'
+                    ? 'border-[#22c55e]/45 bg-[#101C15]'
+                    : 'border-white/5 bg-[#080C0F]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold uppercase text-white">
+                      {ticket.mode === 'multi' ? `Multi (${ticket.legs.length} Legs)` : 'Single'}
+                    </span>
+                    <span className="text-slate-500">·</span>
+                    <span className="text-[#4ade80] font-bold tabular-nums">
+                      {ticket.totalOdds.toFixed(2)}×
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      ticket.status === 'won'
+                        ? 'bg-[#22c55e] text-black'
+                        : ticket.status === 'lost'
+                        ? 'bg-rose-500/20 text-rose-300'
+                        : ticket.status === 'void'
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : 'bg-[#18222B] text-[#4ade80]'
+                    }`}
+                  >
+                    {ticket.status === 'open' ? 'OPEN · AUTO-SETTLE' : ticket.status}
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  {ticket.legs.map((leg) => (
+                    <div
+                      key={leg.legId}
+                      className="flex items-center justify-between gap-2 text-xs text-slate-300"
+                    >
+                      <span className="truncate">
+                        <strong className="text-white">{leg.selectionName}</strong> ({leg.selectionLabel}) ·{' '}
+                        <span className="text-slate-400">{leg.homeTeam} vs {leg.awayTeam}</span>
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-400 shrink-0 tabular-nums">
+                        {leg.scoreSnapshot ? `${leg.scoreSnapshot.home}-${leg.scoreSnapshot.away} · ` : ''}
+                        {leg.odds.toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-white/5 pt-2 text-[11px] font-mono tabular-nums text-slate-400">
+                  <span>Stake ${ticket.stakeUsd.toFixed(2)}</span>
+                  <span className={ticket.status === 'won' ? 'font-bold text-[#4ade80]' : 'text-slate-200'}>
+                    {ticket.status === 'won'
+                      ? `Won +$${ticket.payoutUsd.toFixed(2)}`
+                      : ticket.status === 'void'
+                      ? `Refunded $${ticket.payoutUsd.toFixed(2)}`
+                      : ticket.status === 'lost'
+                      ? 'Lost $0.00'
+                      : `Potential $${ticket.potentialPayoutUsd.toFixed(2)}`}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Automated PvP Settlements */}
       <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-5 space-y-3">

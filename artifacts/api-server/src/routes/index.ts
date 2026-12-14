@@ -10,6 +10,7 @@ import kycRouter from "./kyc";
 import chatRouter from "./chat";
 import telegramRouter from "./telegram";
 import balanceRouter from "./balance";
+import sportsbookRouter from "./sportsbook";
 
 const router: IRouter = Router();
 router.use(healthRouter);
@@ -22,5 +23,6 @@ router.use(walletRouter);
 router.use(betsRouter);
 router.use(pvpRouter);
 router.use(cashierRouter);
+router.use(sportsbookRouter);
 router.use('/telegram', telegramRouter);
 export default router;

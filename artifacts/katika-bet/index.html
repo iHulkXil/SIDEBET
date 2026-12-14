@@ -134,10 +134,9 @@
           var el = document.getElementById('boot-msg');
           if (!el) return;
           var text = err && (err.message || err.reason && err.reason.message || String(err.reason || err));
-          if (text) {
-            el.textContent = 'Boot error: ' + text;
-            el.style.color = '#fca5a5';
-          }
+          if (!text || text.indexOf('WebSocket closed without opened') !== -1) return;
+          el.textContent = 'Boot error: ' + text;
+          el.style.color = '#fca5a5';
         }
         window.addEventListener('error', function(e) { showBootIssue(e.error || e.message); });
         window.addEventListener('unhandledrejection', function(e) { showBootIssue(e); });
