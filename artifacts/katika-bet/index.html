@@ -4,143 +4,84 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#07110E" />
-    <script>
-      (function() {
-        try {
-          if (typeof Object.prototype.fetch !== 'undefined' || 'fetch' in Object.prototype) {
-            try {
-              delete Object.prototype.fetch;
-            } catch (err) {}
-          }
-          var targetObj = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
-          if (!targetObj || typeof targetObj.fetch !== 'function') return;
-          var originalFetch = targetObj.fetch.bind(targetObj);
-
-          function createFetchDescriptor(host) {
-            return {
-              get: function() {
-                return originalFetch;
-              },
-              set: function(val) {
-                if (this === host || this === window || (typeof globalThis !== 'undefined' && this === globalThis)) {
-                  if (typeof val === 'function') {
-                    originalFetch = val;
-                  }
-                } else if (this && this !== Object.prototype && (typeof EventTarget === 'undefined' || this !== EventTarget.prototype)) {
-                  try {
-                    Object.defineProperty(this, 'fetch', {
-                      value: val,
-                      writable: true,
-                      configurable: true,
-                      enumerable: true
-                    });
-                  } catch (e) {
-                    this._fetch = val;
-                  }
-                }
-              },
-              configurable: true,
-              enumerable: false
-            };
-          }
-
-          try {
-            Object.defineProperty(targetObj, 'fetch', createFetchDescriptor(targetObj));
-          } catch (err) {}
-
-          if (typeof Window !== 'undefined' && Window.prototype) {
-            try {
-              Object.defineProperty(Window.prototype, 'fetch', createFetchDescriptor(Window.prototype));
-            } catch (err) {}
-          }
-
-          try {
-            delete Object.prototype.fetch;
-          } catch (err) {}
-        } catch (e) {}
-      })();
-    </script>
+    <meta name="color-scheme" content="dark" />
     <title>SIDEBET</title>
-    <meta name="description" content="SIDEBET — Prediction markets, PvP arenas, and decentralized wagering with instant multi-chain settlement." />
-    <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="SIDEBET" />
-    <meta property="og:description" content="SIDEBET — Prediction markets, PvP arenas, and decentralized wagering with instant multi-chain settlement." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="SIDEBET" />
-    <meta name="twitter:description" content="SIDEBET — Prediction markets, PvP arenas, and decentralized wagering with instant multi-chain settlement." />
+    <meta name="description" content="SIDEBET — Prediction markets, PvP arenas, and decentralized wagering." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
     <style>
       html, body {
         margin: 0;
         padding: 0;
         min-height: 100%;
-        background: #07110E;
+        background: #07110E !important;
         color: #E8F2EC;
-        font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-      }
-      #root {
-        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
       #boot-splash {
-        min-height: 100vh;
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 14px;
-        background: radial-gradient(circle at 50% 30%, #0f2a22 0%, #07110E 55%);
+        background: #07110E;
         text-align: center;
         padding: 24px;
       }
-      #boot-splash .logo {
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        font-size: 22px;
-      }
+      #boot-splash.boot-hidden { display: none !important; }
+      #boot-splash .logo { font-weight: 700; letter-spacing: 0.06em; font-size: 22px; color: #E8F2EC; }
       #boot-splash .logo span { color: #35D399; }
-      #boot-splash .msg {
-        font-size: 13px;
-        color: #8FA39A;
-        max-width: 300px;
-        line-height: 1.45;
-      }
+      #boot-splash .msg { font-size: 13px; color: #9CA3AF; max-width: 300px; line-height: 1.45; }
       #boot-splash .spin {
-        width: 28px;
-        height: 28px;
-        border-radius: 50%;
+        width: 28px; height: 28px; border-radius: 50%;
         border: 2px solid rgba(53, 211, 153, 0.25);
         border-top-color: #35D399;
         animation: sidebet-spin 0.8s linear infinite;
       }
       @keyframes sidebet-spin { to { transform: rotate(360deg); } }
+      #root { min-height: 100vh; }
     </style>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
-    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   </head>
-  <body>
-    <div id="root">
-      <div id="boot-splash">
-        <div class="logo">SIDE<span>BET</span></div>
-        <div class="spin" aria-hidden="true"></div>
-        <p class="msg" id="boot-msg">Loading markets… first open can take a few moments on slow networks.</p>
-      </div>
+  <body style="background:#07110E;color:#E8F2EC;margin:0;">
+    <!-- Outside #root so React cannot wipe the loading UI -->
+    <div id="boot-splash" role="status" aria-live="polite">
+      <div class="logo">SIDE<span>BET</span></div>
+      <div class="spin" aria-hidden="true"></div>
+      <p class="msg" id="boot-msg">Loading SIDEBET…</p>
     </div>
+    <div id="root"></div>
     <script>
-      (function() {
-        function showBootIssue(err) {
-          var el = document.getElementById('boot-msg');
-          if (!el) return;
-          var text = err && (err.message || err.reason && err.reason.message || String(err.reason || err));
-          if (!text || text.indexOf('WebSocket closed without opened') !== -1) return;
-          el.textContent = 'Boot error: ' + text;
-          el.style.color = '#fca5a5';
+      (function () {
+        var splash = document.getElementById('boot-splash');
+        var msg = document.getElementById('boot-msg');
+        var hidden = false;
+        function hideSplash() {
+          if (hidden || !splash) return;
+          hidden = true;
+          splash.className = (splash.className || '') + ' boot-hidden';
         }
-        window.addEventListener('error', function(e) { showBootIssue(e.error || e.message); });
-        window.addEventListener('unhandledrejection', function(e) { showBootIssue(e); });
+        window.__SIDEBET_HIDE_SPLASH__ = hideSplash;
+        window.addEventListener('sidebet-ready', hideSplash);
+        // Safety: if app never signals, surface a tip after 25s
+        setTimeout(function () {
+          if (!hidden && msg) {
+            msg.textContent = 'Still loading. If this stays blank, clear browser cache or try Chrome.';
+          }
+        }, 25000);
+        window.addEventListener('error', function (e) {
+          if (hidden || !msg) return;
+          var t = (e && (e.message || (e.error && e.error.message))) || '';
+          if (t) msg.textContent = 'Error: ' + t;
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          if (hidden || !msg) return;
+          var r = e && e.reason;
+          var t = (r && r.message) ? r.message : String(r || '');
+          if (t) msg.textContent = 'Error: ' + t;
+        });
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
