@@ -1,28 +1,51 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePrivy } from '@privy-io/react-auth';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { MarketsHome } from '@/components/markets-home';
-import { DiscoverPage } from '@/components/discover-page';
-import { ProfilePage } from '@/components/profile-page';
-import { MyBets } from '@/components/my-bets';
 import { LayoutShell } from '@/components/layout-shell';
-import { CryptoWalletDashboard } from '@/components/crypto-wallet-dashboard';
-import { PvPLobby } from '@/components/pvp-lobby';
-import { PoolGamePage } from '@/components/pool-game';
-import { PotWheelGamePage } from '@/components/pot-wheel-game';
-import { PenaltyShootoutPage } from '@/components/penalty-shootout';
-import { GlobalChatPage } from '@/components/global-chat';
 import { KycOnboardingModal } from '@/components/kyc-onboarding-modal';
 import { DepositSheet } from '@/components/deposit-sheet';
-import { SportsbookPage } from '@/components/sportsbook-page';
 import { KycProvider } from '@/lib/kyc';
 import { DepositSheetProvider } from '@/lib/deposit-sheet';
 import { SportsbookProvider } from '@/lib/sportsbook';
 import { Link, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { initTelegramWebApp, getStartParam } from '@/lib/telegram';
+
+const MarketsHome = lazy(() =>
+  import('@/components/markets-home').then((m) => ({ default: m.MarketsHome }))
+);
+const DiscoverPage = lazy(() =>
+  import('@/components/discover-page').then((m) => ({ default: m.DiscoverPage }))
+);
+const ProfilePage = lazy(() =>
+  import('@/components/profile-page').then((m) => ({ default: m.ProfilePage }))
+);
+const MyBets = lazy(() =>
+  import('@/components/my-bets').then((m) => ({ default: m.MyBets }))
+);
+const CryptoWalletDashboard = lazy(() =>
+  import('@/components/crypto-wallet-dashboard').then((m) => ({ default: m.CryptoWalletDashboard }))
+);
+const PvPLobby = lazy(() =>
+  import('@/components/pvp-lobby').then((m) => ({ default: m.PvPLobby }))
+);
+const PoolGamePage = lazy(() =>
+  import('@/components/pool-game').then((m) => ({ default: m.PoolGamePage }))
+);
+const PotWheelGamePage = lazy(() =>
+  import('@/components/pot-wheel-game').then((m) => ({ default: m.PotWheelGamePage }))
+);
+const PenaltyShootoutPage = lazy(() =>
+  import('@/components/penalty-shootout').then((m) => ({ default: m.PenaltyShootoutPage }))
+);
+const GlobalChatPage = lazy(() =>
+  import('@/components/global-chat').then((m) => ({ default: m.GlobalChatPage }))
+);
+const SportsbookPage = lazy(() =>
+  import('@/components/sportsbook-page').then((m) => ({ default: m.SportsbookPage }))
+);
 
 const PENDING_DEEP_LINK_KEY = 'sidebet_pending_market_open';
 
@@ -147,6 +170,14 @@ function ErrorRouted({ children }: { children: ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center px-4 text-sm text-slate-400">
+      Loading…
+    </div>
+  );
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -156,7 +187,9 @@ function App() {
             <SportsbookProvider>
               <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
                 <LayoutShell>
-                  <Router />
+                  <Suspense fallback={<RouteFallback />}>
+                    <Router />
+                  </Suspense>
                 </LayoutShell>
                 <KycOnboardingModal />
                 <DepositSheet />
