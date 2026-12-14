@@ -39,12 +39,13 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-const basePath = process.env.BASE_PATH ?? '/';
+const basePath = (process.env.BASE_PATH || '/').trim() || '/';
 
-const privyAppId =
-  process.env.PRIVY_APP_ID ??
-  process.env.VITE_PRIVY_APP_ID ??
-  'cmske7xuh00750djms91aexl3';
+const privyAppId = (
+  process.env.PRIVY_APP_ID ||
+  process.env.VITE_PRIVY_APP_ID ||
+  'cmske7xuh00750djms91aexl3'
+).trim();
 
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:5000';
 

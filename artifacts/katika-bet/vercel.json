@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "cd ../.. && (pnpm install --filter @workspace/katika-bet... --prod=false || npx --yes pnpm@9.15.9 install --filter @workspace/katika-bet... --no-frozen-lockfile --prod=false)",
-  "buildCommand": "cd ../.. && (pnpm --filter @workspace/katika-bet run build || npx --yes pnpm@9.15.9 --filter @workspace/katika-bet run build)",
+  "installCommand": "cd ../.. && (pnpm install --filter @workspace/sidebet... --no-frozen-lockfile --prod=false || npx --yes pnpm@9.15.9 install --filter @workspace/sidebet... --no-frozen-lockfile --prod=false)",
+  "buildCommand": "cd ../.. && (pnpm --filter @workspace/sidebet run build || npx --yes pnpm@9.15.9 --filter @workspace/sidebet run build)",
   "outputDirectory": "dist/public",
   "rewrites": [
     {
@@ -14,7 +14,7 @@
       "destination": "https://katika-w8bs.onrender.com/api/:path*"
     },
     {
-      "source": "/((?!api/|assets/|favicon\\.ico).*)",
+      "source": "/((?!api/|assets/|models/|favicon\\.svg|katika-logo\\.svg|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ]

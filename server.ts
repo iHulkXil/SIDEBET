@@ -2,7 +2,6 @@ import express from "express";
 import http from "http";
 import path from "path";
 import fs from "fs";
-import { createServer as createViteServer } from "vite";
 import apiApp from "./artifacts/api-server/src/app";
 import { attachChatWebSocket } from "./artifacts/api-server/src/routes/chat";
 
@@ -36,6 +35,7 @@ async function startServer() {
 
   // Vite integration
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       configFile: path.resolve(currentDir, "artifacts/katika-bet/vite.config.ts"),
       server: { middlewareMode: true },

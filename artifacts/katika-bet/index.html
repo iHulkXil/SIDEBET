@@ -61,7 +61,6 @@
       })();
     </script>
     <title>SIDEBET</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <meta name="description" content="SIDEBET — Prediction markets, PvP arenas, and decentralized wagering with instant multi-chain settlement." />
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="SIDEBET" />
@@ -71,9 +70,6 @@
     <meta name="twitter:title" content="SIDEBET" />
     <meta name="twitter:description" content="SIDEBET — Prediction markets, PvP arenas, and decentralized wagering with instant multi-chain settlement." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
       html, body {
         margin: 0;
@@ -106,7 +102,7 @@
       #boot-splash .msg {
         font-size: 13px;
         color: #8FA39A;
-        max-width: 280px;
+        max-width: 300px;
         line-height: 1.45;
       }
       #boot-splash .spin {
@@ -119,15 +115,34 @@
       }
       @keyframes sidebet-spin { to { transform: rotate(360deg); } }
     </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   </head>
   <body>
     <div id="root">
       <div id="boot-splash">
         <div class="logo">SIDE<span>BET</span></div>
         <div class="spin" aria-hidden="true"></div>
-        <p class="msg">Loading markets… first open can take up to a minute on slow networks.</p>
+        <p class="msg" id="boot-msg">Loading markets… first open can take a few moments on slow networks.</p>
       </div>
     </div>
+    <script>
+      (function() {
+        function showBootIssue(err) {
+          var el = document.getElementById('boot-msg');
+          if (!el) return;
+          var text = err && (err.message || err.reason && err.reason.message || String(err.reason || err));
+          if (text) {
+            el.textContent = 'Boot error: ' + text;
+            el.style.color = '#fca5a5';
+          }
+        }
+        window.addEventListener('error', function(e) { showBootIssue(e.error || e.message); });
+        window.addEventListener('unhandledrejection', function(e) { showBootIssue(e); });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

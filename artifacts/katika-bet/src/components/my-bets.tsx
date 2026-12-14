@@ -6,7 +6,7 @@ import { fetchPositions, claimWinnings, type Position } from '@/lib/markets-api'
 import { useToast } from '@/hooks/use-toast';
 import { pushNotification } from '@/lib/notifications';
 import { SOL_USD_RATE, useUserWalletBalance } from '@/lib/balance';
-import { SOLANA_CLUSTER_NAME } from '@/main';
+import { SOLANA_CLUSTER_NAME } from '@/lib/solana-config';
 
 type AutoPvpSettlement = {
   id: string;

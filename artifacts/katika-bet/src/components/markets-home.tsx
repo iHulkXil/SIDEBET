@@ -6,7 +6,7 @@ import { Connection, PublicKey, SystemProgram, Transaction, LAMPORTS_PER_SOL } f
 import { useToast } from '@/hooks/use-toast';
 import { fetchMarkets, createMarket, placeStake, fetchMarketById, calcOdds, type Market } from '@/lib/markets-api';
 import { SOLANA_TREASURY_PUBKEY, encodeBase58 } from '@/lib/mainnet-chains';
-import { SOLANA_RPC_URL, SOLANA_CAIP_CHAIN } from '@/main';
+import { SOLANA_RPC_URL, SOLANA_CAIP_CHAIN } from '@/lib/solana-config';
 import { pushNotification } from '@/lib/notifications';
 import { SOL_USD_RATE, useUserWalletBalance } from '@/lib/balance';
 import { useKyc } from '@/lib/kyc';

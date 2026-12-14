@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npx --yes pnpm@9.15.9 install --filter @workspace/sidebet... --no-frozen-lockfile",
+  "installCommand": "npx --yes pnpm@9.15.9 install --filter @workspace/sidebet... --no-frozen-lockfile --prod=false",
   "buildCommand": "npx --yes pnpm@9.15.9 --filter @workspace/sidebet run build",
   "outputDirectory": "artifacts/katika-bet/dist/public",
   "rewrites": [
@@ -10,7 +10,7 @@
       "destination": "https://katika-w8bs.onrender.com/api/:path*"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|assets/|models/|favicon\\.svg|katika-logo\\.svg|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ]

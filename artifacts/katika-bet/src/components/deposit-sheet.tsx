@@ -51,7 +51,7 @@ import {
   evmMainnets,
   type EvmChain,
 } from '@/lib/mainnet-chains';
-import { SOLANA_CAIP_CHAIN, SOLANA_CLUSTER_NAME, SOLANA_RPC_URL } from '@/main';
+import { SOLANA_CAIP_CHAIN, SOLANA_CLUSTER_NAME, SOLANA_RPC_URL } from '@/lib/solana-config';
 import {
   getTelegramWebApp,
   isTelegramWebApp,
