@@ -10,9 +10,9 @@
     "awayTeam": "Weronika Falkowska / Isabelle Haverlag",
     "homeShort": "JUAV",
     "awayShort": "WEFA",
-    "commenceTime": "2026-12-14T09:00Z",
-    "status": "upcoming",
-    "statusDetail": "12/14 - 4:00 AM EST",
+    "commenceTime": "2026-12-14T09:05Z",
+    "status": "finished",
+    "statusDetail": "Final",
     "markets": [
       {
         "key": "h2h",
@@ -73,7 +73,12 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z",
+    "score": {
+      "home": 0,
+      "away": 1
+    },
+    "winnerSide": "away"
   },
   "espn_wta_187600": {
     "id": "espn_wta_187600",
@@ -86,9 +91,9 @@
     "awayTeam": "Maria Timofeeva",
     "homeShort": "EMLE",
     "awayShort": "MATI",
-    "commenceTime": "2026-12-14T10:30Z",
-    "status": "upcoming",
-    "statusDetail": "12/14 - 5:30 AM EST",
+    "commenceTime": "2026-12-14T10:40Z",
+    "status": "finished",
+    "statusDetail": "Final",
     "markets": [
       {
         "key": "h2h",
@@ -149,7 +154,12 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z",
+    "score": {
+      "home": 0,
+      "away": 1
+    },
+    "winnerSide": "away"
   },
   "espn_wta_187601": {
     "id": "espn_wta_187601",
@@ -162,9 +172,9 @@
     "awayTeam": "Lucrezia Stefanini",
     "homeShort": "JELI",
     "awayShort": "LUST",
-    "commenceTime": "2026-12-14T12:00Z",
-    "status": "upcoming",
-    "statusDetail": "12/14 - 7:00 AM EST",
+    "commenceTime": "2026-12-14T12:10Z",
+    "status": "live",
+    "statusDetail": "2nd",
     "markets": [
       {
         "key": "h2h",
@@ -225,7 +235,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187603": {
     "id": "espn_wta_187603",
@@ -238,9 +248,9 @@
     "awayTeam": "Lucie Nguyen Tan",
     "homeShort": "JOGA",
     "awayShort": "LUNG",
-    "commenceTime": "2026-12-14T13:30Z",
+    "commenceTime": "2026-12-14T13:45Z",
     "status": "upcoming",
-    "statusDetail": "12/14 - 8:30 AM EST",
+    "statusDetail": "12/14 - 8:45 AM EST",
     "markets": [
       {
         "key": "h2h",
@@ -301,7 +311,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187597": {
     "id": "espn_wta_187597",
@@ -314,9 +324,9 @@
     "awayTeam": "Liv Boulard",
     "homeShort": "MABO",
     "awayShort": "LIBO",
-    "commenceTime": "2026-12-14T15:00Z",
+    "commenceTime": "2026-12-14T15:15Z",
     "status": "upcoming",
-    "statusDetail": "12/14 - 10:00 AM EST",
+    "statusDetail": "12/14 - 10:15 AM EST",
     "markets": [
       {
         "key": "h2h",
@@ -377,7 +387,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187591": {
     "id": "espn_wta_187591",
@@ -390,9 +400,9 @@
     "awayTeam": "Aneta Laboutkova",
     "homeShort": "LIPI",
     "awayShort": "ANLA",
-    "commenceTime": "2026-12-14T16:30Z",
+    "commenceTime": "2026-12-14T16:45Z",
     "status": "upcoming",
-    "statusDetail": "12/14 - 11:30 AM EST",
+    "statusDetail": "12/14 - 11:45 AM EST",
     "markets": [
       {
         "key": "h2h",
@@ -453,7 +463,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187602": {
     "id": "espn_wta_187602",
@@ -466,9 +476,9 @@
     "awayTeam": "Aneta Kucmova",
     "homeShort": "BECE",
     "awayShort": "ANKU",
-    "commenceTime": "2026-12-14T18:00Z",
+    "commenceTime": "2026-12-14T18:15Z",
     "status": "upcoming",
-    "statusDetail": "12/14 - 1:00 PM EST",
+    "statusDetail": "12/14 - 1:15 PM EST",
     "markets": [
       {
         "key": "h2h",
@@ -529,7 +539,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187593": {
     "id": "espn_wta_187593",
@@ -605,7 +615,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187588": {
     "id": "espn_wta_187588",
@@ -681,7 +691,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187589": {
     "id": "espn_wta_187589",
@@ -757,7 +767,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187599": {
     "id": "espn_wta_187599",
@@ -833,7 +843,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187590": {
     "id": "espn_wta_187590",
@@ -909,7 +919,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187592": {
     "id": "espn_wta_187592",
@@ -985,7 +995,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187594": {
     "id": "espn_wta_187594",
@@ -1061,7 +1071,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187598": {
     "id": "espn_wta_187598",
@@ -1137,7 +1147,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187596": {
     "id": "espn_wta_187596",
@@ -1213,7 +1223,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187595": {
     "id": "espn_wta_187595",
@@ -1289,7 +1299,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187582": {
     "id": "espn_wta_187582",
@@ -1365,7 +1375,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187584": {
     "id": "espn_wta_187584",
@@ -1441,7 +1451,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.284Z"
   },
   "espn_wta_187581": {
     "id": "espn_wta_187581",
@@ -1517,7 +1527,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.284Z"
   },
   "espn_atp_187758": {
     "id": "espn_atp_187758",
@@ -1598,7 +1608,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187759": {
     "id": "espn_atp_187759",
@@ -1679,7 +1689,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187753": {
     "id": "espn_atp_187753",
@@ -1760,7 +1770,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187752": {
     "id": "espn_atp_187752",
@@ -1841,7 +1851,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187760": {
     "id": "espn_atp_187760",
@@ -1922,7 +1932,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187757": {
     "id": "espn_atp_187757",
@@ -2003,7 +2013,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187754": {
     "id": "espn_atp_187754",
@@ -2084,7 +2094,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187751": {
     "id": "espn_atp_187751",
@@ -2165,7 +2175,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.386Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187761": {
     "id": "espn_atp_187761",
@@ -2246,7 +2256,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.387Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187756": {
     "id": "espn_atp_187756",
@@ -2327,7 +2337,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.387Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187750": {
     "id": "espn_atp_187750",
@@ -2408,7 +2418,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.387Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187755": {
     "id": "espn_atp_187755",
@@ -2489,7 +2499,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.387Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187763": {
     "id": "espn_atp_187763",
@@ -2570,7 +2580,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.387Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_atp_187762": {
     "id": "espn_atp_187762",
@@ -2651,7 +2661,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.387Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_wta_187766": {
     "id": "espn_wta_187766",
@@ -2732,7 +2742,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187765": {
     "id": "espn_wta_187765",
@@ -2813,7 +2823,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187764": {
     "id": "espn_wta_187764",
@@ -2894,7 +2904,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_wta_187767": {
     "id": "espn_wta_187767",
@@ -2975,7 +2985,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.467Z"
+    "updatedAt": "2026-12-14T13:03:35.283Z"
   },
   "espn_atp_187768": {
     "id": "espn_atp_187768",
@@ -3056,7 +3066,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.387Z"
+    "updatedAt": "2026-12-14T13:03:35.291Z"
   },
   "espn_ufc_401936041": {
     "id": "espn_ufc_401936041",
@@ -3132,7 +3142,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.201Z"
   },
   "espn_ufc_401936040": {
     "id": "espn_ufc_401936040",
@@ -3208,7 +3218,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.201Z"
   },
   "espn_ufc_401936039": {
     "id": "espn_ufc_401936039",
@@ -3284,7 +3294,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.201Z"
   },
   "espn_ufc_401936038": {
     "id": "espn_ufc_401936038",
@@ -3360,7 +3370,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401936037": {
     "id": "espn_ufc_401936037",
@@ -3436,7 +3446,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401936036": {
     "id": "espn_ufc_401936036",
@@ -3512,7 +3522,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401936035": {
     "id": "espn_ufc_401936035",
@@ -3588,7 +3598,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401932035": {
     "id": "espn_ufc_401932035",
@@ -3664,7 +3674,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401936034": {
     "id": "espn_ufc_401936034",
@@ -3740,7 +3750,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401934436": {
     "id": "espn_ufc_401934436",
@@ -3816,7 +3826,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401936033": {
     "id": "espn_ufc_401936033",
@@ -3892,7 +3902,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.487Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401934435": {
     "id": "espn_ufc_401934435",
@@ -3968,7 +3978,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.488Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ufc_401932014": {
     "id": "espn_ufc_401932014",
@@ -4044,7 +4054,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.488Z"
+    "updatedAt": "2026-12-14T13:03:35.202Z"
   },
   "espn_ita.1_401875032": {
     "id": "espn_ita.1_401875032",
@@ -4126,7 +4136,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_ita.1_401874783": {
     "id": "espn_ita.1_401874783",
@@ -4157,7 +4167,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 4.8
+            "price": 4.7
           },
           {
             "id": "h2h:away",
@@ -4208,7 +4218,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_eng.1_401879205": {
     "id": "espn_eng.1_401879205",
@@ -4290,7 +4300,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.295Z"
+    "updatedAt": "2026-12-14T13:03:35.110Z"
   },
   "espn_esp.1_401882772": {
     "id": "espn_esp.1_401882772",
@@ -4321,7 +4331,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.1
+            "price": 3.2
           },
           {
             "id": "h2h:away",
@@ -4372,7 +4382,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.314Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_ita.1_401875016": {
     "id": "espn_ita.1_401875016",
@@ -4454,7 +4464,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_ger.1_401884700": {
     "id": "espn_ger.1_401884700",
@@ -4536,7 +4546,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_ita.1_401874996": {
     "id": "espn_ita.1_401874996",
@@ -4618,7 +4628,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_eng.1_401879203": {
     "id": "espn_eng.1_401879203",
@@ -4664,18 +4674,18 @@
         "label": "Total Goals (O/U)",
         "outcomes": [
           {
-            "id": "totals:over:3.5",
+            "id": "totals:over:2.5",
             "name": "Over",
-            "label": "O 3.5",
+            "label": "O 2.5",
             "price": 1.97,
-            "point": 3.5
+            "point": 2.5
           },
           {
-            "id": "totals:under:3.5",
+            "id": "totals:under:2.5",
             "name": "Under",
-            "label": "U 3.5",
+            "label": "U 2.5",
             "price": 1.83,
-            "point": 3.5
+            "point": 2.5
           }
         ]
       },
@@ -4700,7 +4710,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.295Z"
+    "updatedAt": "2026-12-14T13:03:35.110Z"
   },
   "espn_esp.1_401882758": {
     "id": "espn_esp.1_401882758",
@@ -4782,7 +4792,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.314Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_ita.1_401874973": {
     "id": "espn_ita.1_401874973",
@@ -4864,7 +4874,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_ger.1_401884698": {
     "id": "espn_ger.1_401884698",
@@ -4895,7 +4905,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 4.9
+            "price": 5
           },
           {
             "id": "h2h:away",
@@ -4946,7 +4956,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_ger.1_401884696": {
     "id": "espn_ger.1_401884696",
@@ -5028,7 +5038,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_ger.1_401884695": {
     "id": "espn_ger.1_401884695",
@@ -5110,7 +5120,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_ger.1_401884692": {
     "id": "espn_ger.1_401884692",
@@ -5192,7 +5202,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_eng.1_401878740": {
     "id": "espn_eng.1_401878740",
@@ -5223,7 +5233,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 4.9
+            "price": 5
           },
           {
             "id": "h2h:away",
@@ -5274,7 +5284,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.295Z"
+    "updatedAt": "2026-12-14T13:03:35.110Z"
   },
   "espn_eng.1_401879201": {
     "id": "espn_eng.1_401879201",
@@ -5356,7 +5366,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.295Z"
+    "updatedAt": "2026-12-14T13:03:35.110Z"
   },
   "espn_eng.1_401879199": {
     "id": "espn_eng.1_401879199",
@@ -5387,7 +5397,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 7.5
+            "price": 7
           },
           {
             "id": "h2h:away",
@@ -5438,7 +5448,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.295Z"
+    "updatedAt": "2026-12-14T13:03:35.110Z"
   },
   "espn_esp.1_401882757": {
     "id": "espn_esp.1_401882757",
@@ -5520,7 +5530,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.314Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_ita.1_401875044": {
     "id": "espn_ita.1_401875044",
@@ -5551,7 +5561,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.35
+            "price": 3.4
           },
           {
             "id": "h2h:away",
@@ -5602,7 +5612,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_eng.1_401879200": {
     "id": "espn_eng.1_401879200",
@@ -5633,7 +5643,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.85
+            "price": 3.8
           },
           {
             "id": "h2h:away",
@@ -5684,7 +5694,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.296Z"
+    "updatedAt": "2026-12-14T13:03:35.110Z"
   },
   "espn_esp.1_401882760": {
     "id": "espn_esp.1_401882760",
@@ -5766,7 +5776,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.314Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_ger.1_401884699": {
     "id": "espn_ger.1_401884699",
@@ -5848,7 +5858,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_ita.1_401874813": {
     "id": "espn_ita.1_401874813",
@@ -5879,7 +5889,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.25
+            "price": 3.4
           },
           {
             "id": "h2h:away",
@@ -5930,7 +5940,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_esp.1_401882762": {
     "id": "espn_esp.1_401882762",
@@ -6012,7 +6022,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.314Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_ita.1_401874836": {
     "id": "espn_ita.1_401874836",
@@ -6094,7 +6104,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_esp.1_401882759": {
     "id": "espn_esp.1_401882759",
@@ -6176,7 +6186,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.315Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_eng.1_401878739": {
     "id": "espn_eng.1_401878739",
@@ -6258,7 +6268,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.296Z"
+    "updatedAt": "2026-12-14T13:03:35.110Z"
   },
   "espn_eng.1_401879198": {
     "id": "espn_eng.1_401879198",
@@ -6289,7 +6299,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.3
+            "price": 3.35
           },
           {
             "id": "h2h:away",
@@ -6340,7 +6350,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.296Z"
+    "updatedAt": "2026-12-14T13:03:35.111Z"
   },
   "espn_eng.1_401878738": {
     "id": "espn_eng.1_401878738",
@@ -6422,7 +6432,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.296Z"
+    "updatedAt": "2026-12-14T13:03:35.111Z"
   },
   "espn_ita.1_401874785": {
     "id": "espn_ita.1_401874785",
@@ -6453,7 +6463,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3
+            "price": 3.15
           },
           {
             "id": "h2h:away",
@@ -6504,7 +6514,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_ita.1_401875118": {
     "id": "espn_ita.1_401875118",
@@ -6586,7 +6596,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.117Z"
   },
   "espn_ger.1_401884697": {
     "id": "espn_ger.1_401884697",
@@ -6617,7 +6627,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.65
+            "price": 3.7
           },
           {
             "id": "h2h:away",
@@ -6668,7 +6678,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_esp.1_401882764": {
     "id": "espn_esp.1_401882764",
@@ -6699,7 +6709,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.5
+            "price": 3.6
           },
           {
             "id": "h2h:away",
@@ -6750,7 +6760,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.315Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_eng.1_401879204": {
     "id": "espn_eng.1_401879204",
@@ -6832,7 +6842,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.296Z"
+    "updatedAt": "2026-12-14T13:03:35.111Z"
   },
   "espn_ger.1_401884694": {
     "id": "espn_ger.1_401884694",
@@ -6863,7 +6873,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 4.1
+            "price": 4
           },
           {
             "id": "h2h:away",
@@ -6914,7 +6924,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_ita.1_401875045": {
     "id": "espn_ita.1_401875045",
@@ -6945,7 +6955,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.15
+            "price": 3.1
           },
           {
             "id": "h2h:away",
@@ -6996,7 +7006,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.118Z"
   },
   "espn_esp.1_401882766": {
     "id": "espn_esp.1_401882766",
@@ -7027,7 +7037,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.65
+            "price": 3.7
           },
           {
             "id": "h2h:away",
@@ -7078,7 +7088,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.315Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_esp.1_401882761": {
     "id": "espn_esp.1_401882761",
@@ -7109,7 +7119,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.35
+            "price": 3.2
           },
           {
             "id": "h2h:away",
@@ -7160,7 +7170,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.315Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_ger.1_401884693": {
     "id": "espn_ger.1_401884693",
@@ -7191,7 +7201,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.65
+            "price": 3.6
           },
           {
             "id": "h2h:away",
@@ -7242,7 +7252,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_ita.1_401874777": {
     "id": "espn_ita.1_401874777",
@@ -7273,7 +7283,7 @@
             "id": "h2h:draw",
             "name": "Draw",
             "label": "X",
-            "price": 3.6
+            "price": 3.65
           },
           {
             "id": "h2h:away",
@@ -7324,7 +7334,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.393Z"
+    "updatedAt": "2026-12-14T13:03:35.118Z"
   },
   "espn_esp.1_401882763": {
     "id": "espn_esp.1_401882763",
@@ -7406,7 +7416,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.315Z"
+    "updatedAt": "2026-12-14T13:03:35.121Z"
   },
   "espn_uefa.champions_401915283": {
     "id": "espn_uefa.champions_401915283",
@@ -7493,7 +7503,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.375Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915282": {
     "id": "espn_uefa.champions_401915282",
@@ -7580,7 +7590,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.375Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915367": {
     "id": "espn_uefa.champions_401915367",
@@ -7667,7 +7677,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.375Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915368": {
     "id": "espn_uefa.champions_401915368",
@@ -7754,7 +7764,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.376Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915281": {
     "id": "espn_uefa.champions_401915281",
@@ -7841,7 +7851,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.376Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915370": {
     "id": "espn_uefa.champions_401915370",
@@ -7928,7 +7938,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.376Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915369": {
     "id": "espn_uefa.champions_401915369",
@@ -8015,7 +8025,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.376Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915366": {
     "id": "espn_uefa.champions_401915366",
@@ -8102,7 +8112,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.376Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_uefa.champions_401915365": {
     "id": "espn_uefa.champions_401915365",
@@ -8189,7 +8199,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.376Z"
+    "updatedAt": "2026-12-14T13:03:35.116Z"
   },
   "espn_ita.1_401875007": {
     "id": "espn_ita.1_401875007",
@@ -8798,7 +8808,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.291Z"
+    "updatedAt": "2026-12-14T13:03:35.114Z"
   },
   "espn_ger.1_401884706": {
     "id": "espn_ger.1_401884706",
@@ -8885,7 +8895,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.118Z"
   },
   "espn_esp.1_401882774": {
     "id": "espn_esp.1_401882774",
@@ -9059,7 +9069,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.292Z"
+    "updatedAt": "2026-12-14T13:03:35.114Z"
   },
   "espn_eng.1_401879208": {
     "id": "espn_eng.1_401879208",
@@ -9233,7 +9243,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.118Z"
   },
   "espn_ita.1_401874761": {
     "id": "espn_ita.1_401874761",
@@ -9494,7 +9504,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.372Z"
+    "updatedAt": "2026-12-14T13:03:35.119Z"
   },
   "espn_eng.1_401879207": {
     "id": "espn_eng.1_401879207",
@@ -9755,7 +9765,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T11:14:56.292Z"
+    "updatedAt": "2026-12-14T13:03:35.114Z"
   },
   "espn_esp.1_401882769": {
     "id": "espn_esp.1_401882769",
@@ -9918,7 +9928,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.489Z"
+    "updatedAt": "2026-12-14T13:03:35.263Z"
   },
   "espn_nfl_401873109": {
     "id": "espn_nfl_401873109",
@@ -9999,7 +10009,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.489Z"
+    "updatedAt": "2026-12-14T13:03:35.263Z"
   },
   "espn_nfl_401873119": {
     "id": "espn_nfl_401873119",
@@ -10080,7 +10090,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.263Z"
   },
   "espn_nfl_401873110": {
     "id": "espn_nfl_401873110",
@@ -10161,7 +10171,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.263Z"
   },
   "espn_nfl_401873117": {
     "id": "espn_nfl_401873117",
@@ -10242,7 +10252,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.263Z"
   },
   "espn_nfl_401873111": {
     "id": "espn_nfl_401873111",
@@ -10323,7 +10333,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.263Z"
   },
   "espn_nfl_401873112": {
     "id": "espn_nfl_401873112",
@@ -10404,7 +10414,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.263Z"
   },
   "espn_nfl_401873114": {
     "id": "espn_nfl_401873114",
@@ -10485,7 +10495,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nfl_401873113": {
     "id": "espn_nfl_401873113",
@@ -10566,7 +10576,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nfl_401873115": {
     "id": "espn_nfl_401873115",
@@ -10647,7 +10657,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nfl_401873116": {
     "id": "espn_nfl_401873116",
@@ -10728,7 +10738,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nfl_401873118": {
     "id": "espn_nfl_401873118",
@@ -10809,7 +10819,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nfl_401873120": {
     "id": "espn_nfl_401873120",
@@ -10890,7 +10900,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nfl_401873121": {
     "id": "espn_nfl_401873121",
@@ -10971,7 +10981,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nfl_401873122": {
     "id": "espn_nfl_401873122",
@@ -11052,7 +11062,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.490Z"
+    "updatedAt": "2026-12-14T13:03:35.264Z"
   },
   "espn_nba_401910104": {
     "id": "espn_nba_401910104",
@@ -11092,18 +11102,18 @@
         "label": "Total Points / Games",
         "outcomes": [
           {
-            "id": "totals:over:210.5",
+            "id": "totals:over:211.5",
             "name": "Over",
-            "label": "O 210.5",
+            "label": "O 211.5",
             "price": 1.8,
-            "point": 210.5
+            "point": 211.5
           },
           {
-            "id": "totals:under:210.5",
+            "id": "totals:under:211.5",
             "name": "Under",
-            "label": "U 210.5",
+            "label": "U 211.5",
             "price": 2,
-            "point": 210.5
+            "point": 211.5
           }
         ]
       },
@@ -11128,7 +11138,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
   },
   "espn_nba_401910105": {
     "id": "espn_nba_401910105",
@@ -11168,18 +11178,18 @@
         "label": "Total Points / Games",
         "outcomes": [
           {
-            "id": "totals:over:212.5",
+            "id": "totals:over:213.5",
             "name": "Over",
-            "label": "O 212.5",
+            "label": "O 213.5",
             "price": 1.82,
-            "point": 212.5
+            "point": 213.5
           },
           {
-            "id": "totals:under:212.5",
+            "id": "totals:under:213.5",
             "name": "Under",
-            "label": "U 212.5",
+            "label": "U 213.5",
             "price": 1.98,
-            "point": 212.5
+            "point": 213.5
           }
         ]
       },
@@ -11204,7 +11214,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
   },
   "espn_nba_401910106": {
     "id": "espn_nba_401910106",
@@ -11280,7 +11290,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910107": {
     "id": "espn_nba_401910107",
@@ -11356,7 +11366,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910108": {
     "id": "espn_nba_401910108",
@@ -11396,18 +11406,18 @@
         "label": "Total Points / Games",
         "outcomes": [
           {
-            "id": "totals:over:234.5",
+            "id": "totals:over:235.5",
             "name": "Over",
-            "label": "O 234.5",
+            "label": "O 235.5",
             "price": 1.83,
-            "point": 234.5
+            "point": 235.5
           },
           {
-            "id": "totals:under:234.5",
+            "id": "totals:under:235.5",
             "name": "Under",
-            "label": "U 234.5",
+            "label": "U 235.5",
             "price": 1.97,
-            "point": 234.5
+            "point": 235.5
           }
         ]
       },
@@ -11416,23 +11426,23 @@
         "label": "Point Spread",
         "outcomes": [
           {
-            "id": "spreads:home:7.5",
+            "id": "spreads:home:8.5",
             "name": "Chicago Bulls",
-            "label": "CHI +7.5",
+            "label": "CHI +8.5",
             "price": 1.82,
-            "point": 7.5
+            "point": 8.5
           },
           {
-            "id": "spreads:away:-7.5",
+            "id": "spreads:away:-8.5",
             "name": "Miami Heat",
-            "label": "MIA -7.5",
+            "label": "MIA -8.5",
             "price": 1.98,
-            "point": -7.5
+            "point": -8.5
           }
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910109": {
     "id": "espn_nba_401910109",
@@ -11508,7 +11518,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910110": {
     "id": "espn_nba_401910110",
@@ -11584,7 +11594,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910111": {
     "id": "espn_nba_401910111",
@@ -11660,7 +11670,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910112": {
     "id": "espn_nba_401910112",
@@ -11720,23 +11730,23 @@
         "label": "Point Spread",
         "outcomes": [
           {
-            "id": "spreads:home:-2.5",
+            "id": "spreads:home:-1.5",
             "name": "Phoenix Suns",
-            "label": "PHX -2.5",
+            "label": "PHX -1.5",
             "price": 1.95,
-            "point": -2.5
+            "point": -1.5
           },
           {
-            "id": "spreads:away:2.5",
+            "id": "spreads:away:1.5",
             "name": "Atlanta Hawks",
-            "label": "ATL +2.5",
+            "label": "ATL +1.5",
             "price": 1.85,
-            "point": 2.5
+            "point": 1.5
           }
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910113": {
     "id": "espn_nba_401910113",
@@ -11776,18 +11786,18 @@
         "label": "Total Points / Games",
         "outcomes": [
           {
-            "id": "totals:over:224.5",
+            "id": "totals:over:225.5",
             "name": "Over",
-            "label": "O 224.5",
+            "label": "O 225.5",
             "price": 1.85,
-            "point": 224.5
+            "point": 225.5
           },
           {
-            "id": "totals:under:224.5",
+            "id": "totals:under:225.5",
             "name": "Under",
-            "label": "U 224.5",
+            "label": "U 225.5",
             "price": 1.95,
-            "point": 224.5
+            "point": 225.5
           }
         ]
       },
@@ -11812,7 +11822,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910114": {
     "id": "espn_nba_401910114",
@@ -11852,18 +11862,18 @@
         "label": "Total Points / Games",
         "outcomes": [
           {
-            "id": "totals:over:228.5",
+            "id": "totals:over:227.5",
             "name": "Over",
-            "label": "O 228.5",
+            "label": "O 227.5",
             "price": 1.79,
-            "point": 228.5
+            "point": 227.5
           },
           {
-            "id": "totals:under:228.5",
+            "id": "totals:under:227.5",
             "name": "Under",
-            "label": "U 228.5",
+            "label": "U 227.5",
             "price": 2.01,
-            "point": 228.5
+            "point": 227.5
           }
         ]
       },
@@ -11888,7 +11898,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910115": {
     "id": "espn_nba_401910115",
@@ -11964,7 +11974,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910116": {
     "id": "espn_nba_401910116",
@@ -12040,7 +12050,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910117": {
     "id": "espn_nba_401910117",
@@ -12116,7 +12126,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910118": {
     "id": "espn_nba_401910118",
@@ -12192,7 +12202,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910119": {
     "id": "espn_nba_401910119",
@@ -12268,7 +12278,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910120": {
     "id": "espn_nba_401910120",
@@ -12344,7 +12354,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910121": {
     "id": "espn_nba_401910121",
@@ -12420,7 +12430,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910122": {
     "id": "espn_nba_401910122",
@@ -12496,7 +12506,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910123": {
     "id": "espn_nba_401910123",
@@ -12572,7 +12582,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910124": {
     "id": "espn_nba_401910124",
@@ -12648,7 +12658,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910125": {
     "id": "espn_nba_401910125",
@@ -12724,7 +12734,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.512Z"
+    "updatedAt": "2026-12-14T13:03:35.368Z"
   },
   "espn_nba_401910098": {
     "id": "espn_nba_401910098",
@@ -12805,7 +12815,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
   },
   "espn_nba_401910099": {
     "id": "espn_nba_401910099",
@@ -12886,7 +12896,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
   },
   "espn_nba_401910100": {
     "id": "espn_nba_401910100",
@@ -12967,7 +12977,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
   },
   "espn_nba_401910101": {
     "id": "espn_nba_401910101",
@@ -13048,7 +13058,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
   },
   "espn_nba_401910102": {
     "id": "espn_nba_401910102",
@@ -13129,7 +13139,7 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
   },
   "espn_nba_401910103": {
     "id": "espn_nba_401910103",
@@ -13210,6 +13220,82 @@
         ]
       }
     ],
-    "updatedAt": "2026-12-14T07:34:38.511Z"
+    "updatedAt": "2026-12-14T13:03:35.367Z"
+  },
+  "espn_wta_187585": {
+    "id": "espn_wta_187585",
+    "provider": "espn_public_live",
+    "sport": "tennis",
+    "sportKey": "tennis_wta",
+    "leagueId": "wta",
+    "leagueTitle": "WTA Tour · Open BLS de Limoges",
+    "homeTeam": "TBD / TBD",
+    "awayTeam": "Weronika Falkowska / Isabelle Haverlag",
+    "homeShort": "TBTB",
+    "awayShort": "WEFA",
+    "commenceTime": "2026-12-18T05:00Z",
+    "status": "upcoming",
+    "statusDetail": "TBD",
+    "markets": [
+      {
+        "key": "h2h",
+        "label": "Match Winner",
+        "outcomes": [
+          {
+            "id": "h2h:home",
+            "name": "TBD / TBD",
+            "label": "1",
+            "price": 2.28
+          },
+          {
+            "id": "h2h:away",
+            "name": "Weronika Falkowska / Isabelle Haverlag",
+            "label": "2",
+            "price": 1.62
+          }
+        ]
+      },
+      {
+        "key": "totals",
+        "label": "Total Points / Games",
+        "outcomes": [
+          {
+            "id": "totals:over:21.5",
+            "name": "Over",
+            "label": "O 21.5",
+            "price": 1.95,
+            "point": 21.5
+          },
+          {
+            "id": "totals:under:21.5",
+            "name": "Under",
+            "label": "U 21.5",
+            "price": 1.85,
+            "point": 21.5
+          }
+        ]
+      },
+      {
+        "key": "spreads",
+        "label": "Point Spread",
+        "outcomes": [
+          {
+            "id": "spreads:home:2.5",
+            "name": "TBD / TBD",
+            "label": "TBTB +2.5",
+            "price": 1.82,
+            "point": 2.5
+          },
+          {
+            "id": "spreads:away:-2.5",
+            "name": "Weronika Falkowska / Isabelle Haverlag",
+            "label": "WEFA -2.5",
+            "price": 1.98,
+            "point": -2.5
+          }
+        ]
+      }
+    ],
+    "updatedAt": "2026-12-14T13:03:35.284Z"
   }
 }

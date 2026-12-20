@@ -32,27 +32,6 @@ function safeIframeWalletSdkPlugin(): PluginOption {
   };
 }
 
-function disableHmrClientWebSocketPlugin(): PluginOption {
-  let hmrDisabled = false;
-  return {
-    name: 'disable-hmr-client-ws',
-    apply: 'serve',
-    configResolved(config) {
-      hmrDisabled = config.server.hmr === false;
-    },
-    transform(code, id) {
-      if (!hmrDisabled) return null;
-      if (id.includes('/vite/dist/client/client.') && code.includes('transport.connect(createHMRHandler(handleMessage))')) {
-        return {
-          code: code.replace('transport.connect(createHMRHandler(handleMessage))', 'void 0'),
-          map: null,
-        };
-      }
-      return null;
-    },
-  };
-}
-
 const rawPort = process.env.PORT ?? '5173';
 const port = Number(rawPort);
 
@@ -75,7 +54,7 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_PRIVY_APP_ID': JSON.stringify(privyAppId),
   },
-  plugins: [react(), tailwindcss(), safeIframeWalletSdkPlugin(), disableHmrClientWebSocketPlugin()],
+  plugins: [react(), tailwindcss(), safeIframeWalletSdkPlugin()],
   optimizeDeps: {
     include: [
       'react',
