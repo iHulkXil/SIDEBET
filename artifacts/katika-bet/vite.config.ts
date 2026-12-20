@@ -100,27 +100,24 @@ export default defineConfig({
     target: 'es2020',
     cssCodeSplit: true,
     sourcemap: false,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 1200,
+    commonjsOptions: {
+      transformMixedEsModules: true,
+    },
     rollupOptions: {
       output: {
+        // IMPORTANT: Do NOT split @solana / @privy-io / @noble into separate
+        // manual chunks. That breaks CJS interop ("Cannot read properties of
+        // undefined (reading 'exports')") and leaves mobile on a blank screen.
+        // Only split pure, self-contained heavy libs.
         manualChunks(id) {
           if (!id.includes('node_modules')) return;
-          if (id.includes('@privy-io') || id.includes('@walletconnect') || id.includes('@coinbase') || id.includes('@base-org')) {
-            return 'wallet-vendor';
-          }
-          if (id.includes('@solana') || id.includes('@noble') || id.includes('bs58')) {
-            return 'solana-vendor';
-          }
           if (id.includes('three') || id.includes('@react-three')) {
             return 'three-vendor';
           }
           if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) {
             return 'react-vendor';
           }
-          if (id.includes('@tanstack') || id.includes('wouter') || id.includes('lucide-react')) {
-            return 'ui-vendor';
-          }
-          return 'vendor';
         },
       },
     },
