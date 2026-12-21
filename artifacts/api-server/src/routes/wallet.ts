@@ -7,9 +7,14 @@ import {
 } from "../lib/privy-auth";
 import { allocatedFor, playableOf, syncPlayable } from "../lib/playable";
 import {
+  bindUserDepositAddresses,
   createWithdrawalRecord,
   ETH_USD_RATE,
+  getCryptoUsdRates,
+  getUserDepositAddresses,
   getUserLedgerSummary,
+  markDepositAddressesScanned,
+  MIN_CRYPTO_DEPOSIT_USD,
   POL_USD_RATE,
   recordVerifiedDeposit,
   roundUsd,
@@ -29,30 +34,79 @@ const SOLANA_RPC_URL =
     ? "https://api.devnet.solana.com"
     : "https://api.mainnet-beta.solana.com");
 
-const EVM_CHAINS: Record<number, { name: string; rpcUrl: string; symbol: string; usdRate: number }> = {
+// Official ERC-20 Transfer(address,address,uint256) event topic
+const ERC20_TRANSFER_TOPIC =
+  "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+// Official USDC / USDT mint addresses on Solana Mainnet
+const SOLANA_STABLE_MINTS: Record<string, { symbol: "USDC" | "USDT"; decimals: number }> = {
+  EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: { symbol: "USDC", decimals: 6 },
+  Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: { symbol: "USDT", decimals: 6 },
+};
+
+interface EvmTokenConfig {
+  address: string;
+  symbol: "USDC" | "USDT";
+  decimals: number;
+}
+
+interface EvmChainConfig {
+  id: number;
+  name: string;
+  rpcUrl: string;
+  symbol: "ETH" | "POL";
+  usdRateFallback: number;
+  tokens: EvmTokenConfig[];
+  scanBlockLookback: number;
+}
+
+const EVM_CHAINS: Record<number, EvmChainConfig> = {
   8453: {
+    id: 8453,
     name: "Base",
     rpcUrl: "https://mainnet.base.org",
     symbol: "ETH",
-    usdRate: ETH_USD_RATE,
+    usdRateFallback: ETH_USD_RATE,
+    scanBlockLookback: 1800,
+    tokens: [
+      { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", symbol: "USDC", decimals: 6 },
+    ],
   },
   1: {
+    id: 1,
     name: "Ethereum",
     rpcUrl: "https://eth.llamarpc.com",
     symbol: "ETH",
-    usdRate: ETH_USD_RATE,
+    usdRateFallback: ETH_USD_RATE,
+    scanBlockLookback: 400,
+    tokens: [
+      { address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", symbol: "USDC", decimals: 6 },
+      { address: "0xdac17f958d2ee523a2206206994597c13d831ec7", symbol: "USDT", decimals: 6 },
+    ],
   },
   42161: {
+    id: 42161,
     name: "Arbitrum One",
     rpcUrl: "https://arb1.arbitrum.io/rpc",
     symbol: "ETH",
-    usdRate: ETH_USD_RATE,
+    usdRateFallback: ETH_USD_RATE,
+    scanBlockLookback: 4000,
+    tokens: [
+      { address: "0xaf88d065e77c8cc2239327c5edb3a432268e5831", symbol: "USDC", decimals: 6 },
+      { address: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9", symbol: "USDT", decimals: 6 },
+    ],
   },
   137: {
+    id: 137,
     name: "Polygon",
     rpcUrl: "https://polygon-rpc.com",
     symbol: "POL",
-    usdRate: POL_USD_RATE,
+    usdRateFallback: POL_USD_RATE,
+    scanBlockLookback: 1800,
+    tokens: [
+      { address: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", symbol: "USDC", decimals: 6 },
+      { address: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", symbol: "USDT", decimals: 6 },
+    ],
   },
 };
 
@@ -66,6 +120,18 @@ function isValidEvmTxHash(hash: string): boolean {
 
 function isValidSolanaAddress(addr: string): boolean {
   return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr);
+}
+
+function topicForAddress(addr: string): string {
+  return "0x000000000000000000000000" + addr.toLowerCase().replace(/^0x/, "");
+}
+
+function parseBoundTimestampSec(iso?: string): number {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return 0;
+  // 5-minute grace window for transactions broadcast just before binding
+  return Math.floor(ms / 1000) - 300;
 }
 
 async function jsonRpc<T = any>(url: string, method: string, params: unknown[]): Promise<T> {
@@ -91,6 +157,86 @@ async function jsonRpc<T = any>(url: string, method: string, params: unknown[]):
   }
 }
 
+function extractSolanaInflow(
+  tx: any,
+  recipient: string,
+): { symbol: "SOL" | "USDC" | "USDT"; amount: number } | null {
+  const keys: string[] = (tx?.transaction?.message?.accountKeys || []).map((k: any) =>
+    typeof k === "string" ? k : k?.pubkey || "",
+  );
+  const recipientIdx = keys.findIndex((k) => k === recipient);
+  if (recipientIdx !== -1) {
+    const preLamports = Number(tx?.meta?.preBalances?.[recipientIdx] ?? 0);
+    const postLamports = Number(tx?.meta?.postBalances?.[recipientIdx] ?? 0);
+    const deltaLamports = postLamports - preLamports;
+    if (Number.isFinite(deltaLamports) && deltaLamports > 0) {
+      return { symbol: "SOL", amount: Number((deltaLamports / 1e9).toFixed(6)) };
+    }
+  }
+
+  // Also check SPL USDC / USDT token balance inflows owned by recipient
+  const postTokens: any[] = tx?.meta?.postTokenBalances || [];
+  const preTokens: any[] = tx?.meta?.preTokenBalances || [];
+  for (const post of postTokens) {
+    const mintMeta = SOLANA_STABLE_MINTS[String(post?.mint || "")];
+    if (!mintMeta || post?.owner !== recipient) continue;
+    const pre = preTokens.find((p) => p?.accountIndex === post?.accountIndex);
+    const postAmt = Number(post?.uiTokenAmount?.uiAmount ?? 0);
+    const preAmt = Number(pre?.uiTokenAmount?.uiAmount ?? 0);
+    const delta = Number((postAmt - preAmt).toFixed(mintMeta.decimals));
+    if (delta > 0) {
+      return { symbol: mintMeta.symbol, amount: delta };
+    }
+  }
+
+  return null;
+}
+
+function extractEvmInflow(
+  receipt: any,
+  txObj: any,
+  chainMeta: EvmChainConfig,
+  allowedRecipientsLower: Set<string>,
+): { symbol: "ETH" | "POL" | "USDC" | "USDT"; amount: number; matchedRecipient: string } | null {
+  const toLower = txObj?.to ? String(txObj.to).toLowerCase() : "";
+  const valueWei = BigInt(txObj?.value || "0x0");
+  if (toLower && allowedRecipientsLower.has(toLower) && valueWei > 0n) {
+    const tokenAmount = Number(valueWei) / 1e18;
+    return {
+      symbol: chainMeta.symbol,
+      amount: Number(tokenAmount.toFixed(6)),
+      matchedRecipient: toLower,
+    };
+  }
+
+  // Check official USDC / USDT ERC-20 Transfer logs
+  const logs: any[] = Array.isArray(receipt?.logs) ? receipt.logs : [];
+  for (const log of logs) {
+    const contractAddr = String(log?.address || "").toLowerCase();
+    const tokenCfg = chainMeta.tokens.find((t) => t.address.toLowerCase() === contractAddr);
+    if (!tokenCfg) continue;
+    const topics: string[] = Array.isArray(log?.topics) ? log.topics : [];
+    if (topics.length < 3 || String(topics[0]).toLowerCase() !== ERC20_TRANSFER_TOPIC) continue;
+    const recipientTopic = String(topics[2]).toLowerCase();
+    for (const candidate of allowedRecipientsLower) {
+      if (recipientTopic === topicForAddress(candidate)) {
+        const rawHex = typeof log?.data === "string" ? log.data : "0x0";
+        const amountRaw = BigInt(rawHex === "0x" ? "0x0" : rawHex);
+        if (amountRaw > 0n) {
+          const amount = Number(amountRaw) / 10 ** tokenCfg.decimals;
+          return {
+            symbol: tokenCfg.symbol,
+            amount: Number(amount.toFixed(tokenCfg.decimals)),
+            matchedRecipient: candidate,
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
 router.get("/wallet/me", async (req, res) => {
   try {
     const identity = await authenticateRequest(req);
@@ -111,6 +257,76 @@ router.get("/wallet/me", async (req, res) => {
     if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
     if (error instanceof AuthError) return res.status(401).json({ error: error.message });
     return res.status(500).json({ error: "Wallet read failed" });
+  }
+});
+
+// Get the authenticated user's account-bound crypto deposit addresses & live rates
+router.get("/wallet/deposit-addresses", async (req, res) => {
+  try {
+    const identity = await authenticateRequest(req);
+    const record = getUserDepositAddresses(identity.privyUserId);
+    const rates = await getCryptoUsdRates();
+    return res.json({
+      success: true,
+      depositAddresses: record,
+      minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
+      rates,
+      supportedChains: {
+        solana: { name: "Solana", assets: ["SOL", "USDC", "USDT"] },
+        evm: Object.values(EVM_CHAINS).map((c) => ({
+          id: c.id,
+          name: c.name,
+          assets: [c.symbol, ...c.tokens.map((t) => t.symbol)],
+        })),
+      },
+    });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    return res.status(500).json({ error: "Failed to load deposit addresses" });
+  }
+});
+
+// Bind the authenticated user's account-owned Solana & EVM deposit addresses (1:1 unique)
+router.post("/wallet/deposit-addresses", async (req, res) => {
+  try {
+    const identity = await authenticateRequest(req);
+    const solanaAddress =
+      typeof req.body?.solanaAddress === "string" ? req.body.solanaAddress.trim() : "";
+    const evmAddress =
+      typeof req.body?.evmAddress === "string" ? req.body.evmAddress.trim() : "";
+
+    if (!solanaAddress && !evmAddress) {
+      return res.status(400).json({ error: "Provide at least one deposit address to bind." });
+    }
+    if (solanaAddress && !isValidSolanaAddress(solanaAddress)) {
+      return res.status(400).json({ error: "Invalid Solana address format." });
+    }
+    if (evmAddress && !ADDRESS.test(evmAddress)) {
+      return res.status(400).json({ error: "Invalid EVM 0x address format." });
+    }
+
+    const result = bindUserDepositAddresses({
+      userId: identity.privyUserId,
+      solanaAddress: solanaAddress || undefined,
+      evmAddress: evmAddress || undefined,
+    });
+
+    if (!result.ok) {
+      return res.status(result.conflict ? 409 : 400).json({ error: result.error });
+    }
+
+    const rates = await getCryptoUsdRates();
+    return res.json({
+      success: true,
+      depositAddresses: result.record,
+      minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
+      rates,
+    });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    return res.status(500).json({ error: "Failed to bind deposit addresses" });
   }
 });
 
@@ -149,7 +365,174 @@ router.post("/wallet/link", async (req, res) => {
   }
 });
 
-// Verify an on-chain Solana or EVM treasury transfer and credit the user's server USD balance idempotently
+// Scan the authenticated user's own bound deposit addresses for incoming confirmed deposits ($5+ min)
+router.post("/wallet/scan-deposits", async (req, res) => {
+  try {
+    const identity = await authenticateRequest(req);
+    const bound = getUserDepositAddresses(identity.privyUserId);
+    if (!bound || (!bound.solanaAddress && !bound.evmAddress)) {
+      return res.json({
+        success: true,
+        newlyCredited: 0,
+        totalCreditedUsd: 0,
+        belowMinimum: [],
+        minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
+        ...getUserLedgerSummary(identity.privyUserId),
+      });
+    }
+
+    const rates = await getCryptoUsdRates();
+    let newlyCredited = 0;
+    let totalCreditedUsd = 0;
+    const belowMinimum: Array<{ chain: string; txHash: string; amountUsd: number; assetSymbol: string }> = [];
+
+    // 1. Scan Solana bound address for incoming SOL & USDC/USDT
+    if (bound.solanaAddress) {
+      const minBlockTime = parseBoundTimestampSec(bound.solanaBoundAt);
+      const sigs = await jsonRpc<Array<{ signature: string; err: unknown; blockTime?: number }>>(
+        SOLANA_RPC_URL,
+        "getSignaturesForAddress",
+        [bound.solanaAddress, { limit: 12 }],
+      ).catch(() => []);
+
+      for (const entry of Array.isArray(sigs) ? sigs : []) {
+        if (!entry?.signature || entry.err) continue;
+        if (entry.blockTime && minBlockTime > 0 && entry.blockTime < minBlockTime) continue;
+
+        const tx = await jsonRpc(SOLANA_RPC_URL, "getTransaction", [
+          entry.signature,
+          { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+        ]).catch(() => null);
+        if (!tx || tx.meta?.err) continue;
+
+        const inflow = extractSolanaInflow(tx, bound.solanaAddress);
+        if (!inflow) continue;
+
+        const rate = rates[inflow.symbol] ?? SOL_USD_RATE;
+        const amountUsd = roundUsd(inflow.amount * rate);
+        if (amountUsd < MIN_CRYPTO_DEPOSIT_USD) {
+          belowMinimum.push({
+            chain: "Solana",
+            txHash: entry.signature,
+            amountUsd,
+            assetSymbol: inflow.symbol,
+          });
+          continue;
+        }
+
+        const recorded = recordVerifiedDeposit({
+          userId: identity.privyUserId,
+          rail: "solana",
+          reference: `solana:${entry.signature}`,
+          amountUsd,
+          assetSymbol: inflow.symbol,
+          assetAmount: inflow.amount,
+          chain: "solana",
+        });
+        if (!recorded.alreadyProcessed) {
+          newlyCredited += 1;
+          totalCreditedUsd = roundUsd(totalCreditedUsd + recorded.deposit.totalCreditedUsd);
+        }
+      }
+    }
+
+    // 2. Scan EVM bound address for recent incoming USDC / USDT Transfer logs across supported chains
+    if (bound.evmAddress) {
+      const toTopic = topicForAddress(bound.evmAddress);
+      const minBlockTime = parseBoundTimestampSec(bound.evmBoundAt);
+      const requestedChainId = Number(req.body?.evmChainId ?? 0);
+      const chainsToScan =
+        requestedChainId && EVM_CHAINS[requestedChainId]
+          ? [EVM_CHAINS[requestedChainId]]
+          : [EVM_CHAINS[8453], EVM_CHAINS[137]]; // Fast default scan on Base & Polygon
+
+      for (const chainMeta of chainsToScan) {
+        if (chainMeta.tokens.length === 0) continue;
+        const latestHex = await jsonRpc<string>(chainMeta.rpcUrl, "eth_blockNumber", []).catch(() => null);
+        if (!latestHex) continue;
+        const latestBlock = Number(BigInt(latestHex));
+        if (!Number.isFinite(latestBlock) || latestBlock <= 0) continue;
+        const fromBlock = Math.max(0, latestBlock - chainMeta.scanBlockLookback);
+        const fromHex = "0x" + BigInt(fromBlock).toString(16);
+
+        for (const tokenCfg of chainMeta.tokens) {
+          const logs = await jsonRpc<any[]>(chainMeta.rpcUrl, "eth_getLogs", [
+            {
+              address: tokenCfg.address,
+              fromBlock: fromHex,
+              toBlock: "latest",
+              topics: [ERC20_TRANSFER_TOPIC, null, toTopic],
+            },
+          ]).catch(() => []);
+
+          for (const log of Array.isArray(logs) ? logs : []) {
+            const txHash = String(log?.transactionHash || "").toLowerCase();
+            if (!isValidEvmTxHash(txHash)) continue;
+            const rawHex = typeof log?.data === "string" ? log.data : "0x0";
+            const rawVal = BigInt(rawHex === "0x" ? "0x0" : rawHex);
+            if (rawVal <= 0n) continue;
+
+            // Optional block timestamp check to prevent claiming pre-bind transfers
+            if (minBlockTime > 0 && log?.blockNumber) {
+              const blk = await jsonRpc<{ timestamp?: string }>(chainMeta.rpcUrl, "eth_getBlockByNumber", [
+                log.blockNumber,
+                false,
+              ]).catch(() => null);
+              if (blk?.timestamp) {
+                const blkTime = Number(BigInt(blk.timestamp));
+                if (Number.isFinite(blkTime) && blkTime < minBlockTime) continue;
+              }
+            }
+
+            const tokenAmount = Number(rawVal) / 10 ** tokenCfg.decimals;
+            const amountUsd = roundUsd(tokenAmount * (rates[tokenCfg.symbol] ?? 1));
+            if (amountUsd < MIN_CRYPTO_DEPOSIT_USD) {
+              belowMinimum.push({
+                chain: chainMeta.name,
+                txHash,
+                amountUsd,
+                assetSymbol: tokenCfg.symbol,
+              });
+              continue;
+            }
+
+            const recorded = recordVerifiedDeposit({
+              userId: identity.privyUserId,
+              rail: "evm",
+              reference: `evm:${chainMeta.id}:${txHash}`,
+              amountUsd,
+              assetSymbol: tokenCfg.symbol,
+              assetAmount: Number(tokenAmount.toFixed(6)),
+              chain: chainMeta.name,
+            });
+            if (!recorded.alreadyProcessed) {
+              newlyCredited += 1;
+              totalCreditedUsd = roundUsd(totalCreditedUsd + recorded.deposit.totalCreditedUsd);
+            }
+          }
+        }
+      }
+    }
+
+    markDepositAddressesScanned(identity.privyUserId);
+    const summary = getUserLedgerSummary(identity.privyUserId);
+    return res.json({
+      success: true,
+      newlyCredited,
+      totalCreditedUsd,
+      belowMinimum,
+      minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
+      rates,
+      ...summary,
+    });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    return res.status(500).json({ error: "Failed to scan deposit addresses." });
+  }
+});
+
+// Verify an on-chain Solana or EVM deposit (sent to the user's bound deposit address OR SIDEBET treasury)
 router.post("/wallet/verify-deposit", async (req, res) => {
   try {
     const identity = await authenticateRequest(req);
@@ -161,13 +544,15 @@ router.post("/wallet/verify-deposit", async (req, res) => {
       return res.status(400).json({ error: "chain must be 'solana' or 'evm'." });
     }
 
+    const bound = getUserDepositAddresses(identity.privyUserId);
+    const rates = await getCryptoUsdRates();
+
     if (chain === "solana") {
       if (!isValidSolanaTxSig(rawTxHash)) {
         return res.status(400).json({ error: "Invalid Solana transaction signature format." });
       }
 
       let tx: any = null;
-      // Brief retry if transaction just broadcast moments ago
       for (let attempt = 0; attempt < 3; attempt++) {
         tx = await jsonRpc(SOLANA_RPC_URL, "getTransaction", [
           rawTxHash,
@@ -186,27 +571,38 @@ router.post("/wallet/verify-deposit", async (req, res) => {
         return res.status(400).json({ error: "Solana transaction failed on-chain." });
       }
 
-      const keys: string[] = (tx.transaction?.message?.accountKeys || []).map((k: any) =>
-        typeof k === "string" ? k : k?.pubkey || "",
-      );
-      const treasuryIdx = keys.findIndex((k) => k === SOLANA_TREASURY_PUBKEY);
-      if (treasuryIdx === -1) {
+      const boundInflow = bound?.solanaAddress
+        ? extractSolanaInflow(tx, bound.solanaAddress)
+        : null;
+      const treasuryInflow = extractSolanaInflow(tx, SOLANA_TREASURY_PUBKEY);
+
+      let chosen = boundInflow;
+      if (chosen && tx.blockTime && bound?.solanaBoundAt) {
+        const minBlockTime = parseBoundTimestampSec(bound.solanaBoundAt);
+        if (minBlockTime > 0 && tx.blockTime < minBlockTime) {
+          chosen = null;
+        }
+      }
+      if (!chosen) {
+        chosen = treasuryInflow;
+      }
+
+      if (!chosen) {
         return res.status(400).json({
-          error: `Transaction did not send SOL to SIDEBET treasury vault (${SOLANA_TREASURY_PUBKEY.slice(0, 6)}...${SOLANA_TREASURY_PUBKEY.slice(-4)}).`,
+          error: bound?.solanaAddress
+            ? `No incoming SOL/USDC/USDT transfer found to your deposit address (${bound.solanaAddress.slice(0, 6)}...${bound.solanaAddress.slice(-4)}) or SIDEBET treasury.`
+            : `Transaction did not send SOL/USDC/USDT to SIDEBET treasury (${SOLANA_TREASURY_PUBKEY.slice(0, 6)}...${SOLANA_TREASURY_PUBKEY.slice(-4)}).`,
         });
       }
 
-      const preLamports = Number(tx.meta?.preBalances?.[treasuryIdx] ?? 0);
-      const postLamports = Number(tx.meta?.postBalances?.[treasuryIdx] ?? 0);
-      const deltaLamports = postLamports - preLamports;
-      if (!Number.isFinite(deltaLamports) || deltaLamports <= 0) {
-        return res.status(400).json({ error: "No positive SOL transfer to SIDEBET treasury found in this transaction." });
-      }
-
-      const solAmount = Number((deltaLamports / 1e9).toFixed(6));
-      const amountUsd = roundUsd(solAmount * SOL_USD_RATE);
-      if (amountUsd < 0.1) {
-        return res.status(400).json({ error: "Deposit value must be at least $0.10 USD." });
+      const rate = rates[chosen.symbol] ?? SOL_USD_RATE;
+      const amountUsd = roundUsd(chosen.amount * rate);
+      if (amountUsd < MIN_CRYPTO_DEPOSIT_USD) {
+        return res.status(400).json({
+          error: `Minimum crypto deposit is $${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} USD. This transfer is worth ~$${amountUsd.toFixed(2)}.`,
+          code: "BELOW_MINIMUM",
+          minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
+        });
       }
 
       const recorded = recordVerifiedDeposit({
@@ -214,8 +610,8 @@ router.post("/wallet/verify-deposit", async (req, res) => {
         rail: "solana",
         reference: `solana:${rawTxHash}`,
         amountUsd,
-        assetSymbol: "SOL",
-        assetAmount: solAmount,
+        assetSymbol: chosen.symbol,
+        assetAmount: chosen.amount,
         chain: "solana",
       });
 
@@ -223,6 +619,7 @@ router.post("/wallet/verify-deposit", async (req, res) => {
         success: true,
         alreadyProcessed: recorded.alreadyProcessed,
         deposit: recorded.deposit,
+        minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
         ...recorded.summary,
       });
     }
@@ -252,30 +649,58 @@ router.post("/wallet/verify-deposit", async (req, res) => {
     if (receipt.status !== "0x1") {
       return res.status(400).json({ error: `${chainMeta.name} transaction reverted on-chain.` });
     }
-    if (!txObj.to || String(txObj.to).toLowerCase() !== EVM_TREASURY_ADDRESS.toLowerCase()) {
+
+    const allowedRecipients = new Set<string>([EVM_TREASURY_ADDRESS.toLowerCase()]);
+    if (bound?.evmAddress) allowedRecipients.add(bound.evmAddress.toLowerCase());
+
+    const inflow = extractEvmInflow(receipt, txObj, chainMeta, allowedRecipients);
+    if (!inflow) {
       return res.status(400).json({
-        error: `Transaction recipient does not match SIDEBET treasury (${EVM_TREASURY_ADDRESS.slice(0, 6)}...${EVM_TREASURY_ADDRESS.slice(-4)}).`,
+        error: bound?.evmAddress
+          ? `Recipient did not match your deposit address (${bound.evmAddress.slice(0, 6)}...${bound.evmAddress.slice(-4)}) or SIDEBET treasury on ${chainMeta.name}.`
+          : `Transaction recipient does not match SIDEBET treasury (${EVM_TREASURY_ADDRESS.slice(0, 6)}...${EVM_TREASURY_ADDRESS.slice(-4)}).`,
       });
     }
 
-    const valueWei = BigInt(txObj.value || "0x0");
-    if (valueWei <= 0n) {
-      return res.status(400).json({ error: "Transaction transferred 0 native value." });
+    // If matched to bound user address, ensure tx occurred after address was bound
+    if (
+      bound?.evmAddress &&
+      inflow.matchedRecipient === bound.evmAddress.toLowerCase() &&
+      bound.evmBoundAt &&
+      receipt.blockNumber
+    ) {
+      const blk = await jsonRpc<{ timestamp?: string }>(chainMeta.rpcUrl, "eth_getBlockByNumber", [
+        receipt.blockNumber,
+        false,
+      ]).catch(() => null);
+      if (blk?.timestamp) {
+        const blkTime = Number(BigInt(blk.timestamp));
+        const minBlockTime = parseBoundTimestampSec(bound.evmBoundAt);
+        if (Number.isFinite(blkTime) && minBlockTime > 0 && blkTime < minBlockTime) {
+          return res.status(400).json({
+            error: "This transaction occurred before your deposit address was bound to this account.",
+          });
+        }
+      }
     }
 
-    const tokenAmount = Number(valueWei) / 1e18;
-    const amountUsd = roundUsd(tokenAmount * chainMeta.usdRate);
-    if (amountUsd < 0.1) {
-      return res.status(400).json({ error: "Deposit value must be at least $0.10 USD." });
+    const rate = rates[inflow.symbol] ?? chainMeta.usdRateFallback;
+    const amountUsd = roundUsd(inflow.amount * rate);
+    if (amountUsd < MIN_CRYPTO_DEPOSIT_USD) {
+      return res.status(400).json({
+        error: `Minimum crypto deposit is $${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} USD. This transfer is worth ~$${amountUsd.toFixed(2)}.`,
+        code: "BELOW_MINIMUM",
+        minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
+      });
     }
 
     const recorded = recordVerifiedDeposit({
       userId: identity.privyUserId,
       rail: "evm",
-      reference: `evm:${evmChainId}:${rawTxHash.toLowerCase()}`,
+      reference: `evm:${chainMeta.id}:${rawTxHash.toLowerCase()}`,
       amountUsd,
-      assetSymbol: chainMeta.symbol,
-      assetAmount: Number(tokenAmount.toFixed(6)),
+      assetSymbol: inflow.symbol,
+      assetAmount: inflow.amount,
       chain: chainMeta.name,
     });
 
@@ -283,6 +708,7 @@ router.post("/wallet/verify-deposit", async (req, res) => {
       success: true,
       alreadyProcessed: recorded.alreadyProcessed,
       deposit: recorded.deposit,
+      minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
       ...recorded.summary,
     });
   } catch (error) {
@@ -333,7 +759,7 @@ router.post("/wallet/withdraw", async (req, res) => {
     const summary = getUserLedgerSummary(identity.privyUserId);
     if (!summary.hasRealDeposit) {
       return res.status(403).json({
-        error: "Make at least one verified deposit ($1+) to verify a payout method before withdrawing.",
+        error: "Make at least one verified deposit to verify a payout method before withdrawing.",
         code: "DEPOSIT_REQUIRED",
         canWithdraw: false,
         ...summary,

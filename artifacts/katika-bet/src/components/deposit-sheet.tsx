@@ -15,11 +15,15 @@ import {
   SystemProgram,
   Transaction,
 } from '@solana/web3.js';
+import { QRCodeSVG } from 'qrcode.react';
 import {
+  AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   CreditCard,
   Droplets,
@@ -27,6 +31,7 @@ import {
   Gift,
   Loader2,
   Lock,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Star,
@@ -37,8 +42,10 @@ import { useDepositSheet, type DepositSheetMethod } from '@/lib/deposit-sheet';
 import {
   FIRST_DEPOSIT_BONUS_MAX_USD,
   FIRST_DEPOSIT_BONUS_RATE,
+  MIN_CRYPTO_DEPOSIT_USD,
   SOL_USD_RATE,
   useUserWalletBalance,
+  type BoundDepositAddresses,
 } from '@/lib/balance';
 import { useKyc } from '@/lib/kyc';
 import { useSidebetAuth } from '@/lib/auth';
@@ -125,8 +132,18 @@ export function DepositSheet() {
   const [cryptoAmountInput, setCryptoAmountInput] = useState('0.05');
   const [manualTxHash, setManualTxHash] = useState('');
   const [showManualVerify, setShowManualVerify] = useState(false);
+  const [showDirectSend, setShowDirectSend] = useState(false);
   const [cryptoLoading, setCryptoLoading] = useState(false);
   const [verifyingTx, setVerifyingTx] = useState(false);
+  const [scanningDeposits, setScanningDeposits] = useState(false);
+  const [boundAddresses, setBoundAddresses] = useState<BoundDepositAddresses | null>(null);
+  const [bindingAddresses, setBindingAddresses] = useState(false);
+  const [liveRates, setLiveRates] = useState<{ SOL: number; ETH: number; POL: number }>({
+    SOL: SOL_USD_RATE,
+    ETH: 3233,
+    POL: 0.45,
+  });
+  const [belowMinNote, setBelowMinNote] = useState<string | null>(null);
   const [solBalance, setSolBalance] = useState<string | null>(null);
   const [evmBalance, setEvmBalance] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -163,9 +180,9 @@ export function DepositSheet() {
     setMethod(nextMethod);
 
     if (typeof options.suggestedUsd === 'number' && options.suggestedUsd > 0) {
-      const clampedUsd = Math.max(2, Math.ceil(options.suggestedUsd));
-      setCardUsdInput(String(Math.max(5, clampedUsd)));
-      const suggestedSol = Math.max(0.02, Number((clampedUsd / SOL_USD_RATE).toFixed(2)));
+      const clampedUsd = Math.max(MIN_CRYPTO_DEPOSIT_USD, Math.ceil(options.suggestedUsd));
+      setCardUsdInput(String(clampedUsd));
+      const suggestedSol = Math.max(0.04, Number((clampedUsd / liveRates.SOL).toFixed(3)));
       setCryptoAmountInput(String(suggestedSol));
     } else {
       setCardUsdInput('10');
@@ -187,19 +204,22 @@ export function DepositSheet() {
     withdrawChain,
     activeSolWallet?.address,
     activeEvmWallet?.address,
+    liveRates.SOL,
   ]);
 
   const fetchWalletBalances = useCallback(async () => {
-    if (activeSolWallet?.address) {
+    const solAddr = boundAddresses?.solanaAddress || activeSolWallet?.address;
+    const evmAddr = boundAddresses?.evmAddress || activeEvmWallet?.address;
+    if (solAddr) {
       try {
         const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-        const lamports = await connection.getBalance(new PublicKey(activeSolWallet.address));
+        const lamports = await connection.getBalance(new PublicKey(solAddr));
         setSolBalance((lamports / LAMPORTS_PER_SOL).toFixed(4));
       } catch {
         setSolBalance('—');
       }
     }
-    if (activeEvmWallet?.address) {
+    if (evmAddr) {
       try {
         const res = await fetch(selectedEvmChain.rpcUrls.default.http[0], {
           method: 'POST',
@@ -208,7 +228,7 @@ export function DepositSheet() {
             jsonrpc: '2.0',
             id: 1,
             method: 'eth_getBalance',
-            params: [activeEvmWallet.address, 'latest'],
+            params: [evmAddr, 'latest'],
           }),
         });
         const json = await res.json();
@@ -219,13 +239,154 @@ export function DepositSheet() {
         setEvmBalance('—');
       }
     }
-  }, [activeSolWallet?.address, activeEvmWallet?.address, selectedEvmChain]);
+  }, [boundAddresses?.solanaAddress, boundAddresses?.evmAddress, activeSolWallet?.address, activeEvmWallet?.address, selectedEvmChain]);
+
+  // Bind the user's embedded Solana & EVM addresses to their server account
+  const syncBoundDepositAddresses = useCallback(async () => {
+    if (!authenticated) return;
+    setBindingAddresses(true);
+    try {
+      const token = await getAccessToken().catch(() => null);
+      if (!token) return;
+
+      const solAddr = activeSolWallet?.address;
+      const evmAddr = activeEvmWallet?.address || (user?.wallet?.address?.startsWith('0x') ? user.wallet.address : undefined);
+
+      if (solAddr || evmAddr) {
+        const bindRes = await fetch(`${API_BASE}/api/wallet/deposit-addresses`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            ...(solAddr ? { solanaAddress: solAddr } : {}),
+            ...(evmAddr ? { evmAddress: evmAddr } : {}),
+          }),
+        });
+        if (bindRes.ok) {
+          const data = await bindRes.json();
+          if (data?.depositAddresses) setBoundAddresses(data.depositAddresses);
+          if (data?.rates?.SOL && data?.rates?.ETH) {
+            setLiveRates({ SOL: data.rates.SOL, ETH: data.rates.ETH, POL: data.rates.POL ?? 0.45 });
+          }
+          return;
+        }
+      }
+
+      const getRes = await fetch(`${API_BASE}/api/wallet/deposit-addresses`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (getRes.ok) {
+        const data = await getRes.json();
+        if (data?.depositAddresses) setBoundAddresses(data.depositAddresses);
+        if (data?.rates?.SOL && data?.rates?.ETH) {
+          setLiveRates({ SOL: data.rates.SOL, ETH: data.rates.ETH, POL: data.rates.POL ?? 0.45 });
+        }
+      }
+    } catch {
+      // Keep client embedded wallet addresses displayed while retrying later
+    } finally {
+      setBindingAddresses(false);
+    }
+  }, [authenticated, getAccessToken, activeSolWallet?.address, activeEvmWallet?.address, user?.wallet?.address]);
+
+  const handleScanDeposits = useCallback(
+    async (silent = false) => {
+      if (!authenticated) {
+        if (!silent) openAuthModal();
+        return;
+      }
+      if (!silent) {
+        setScanningDeposits(true);
+        setError(null);
+        setBelowMinNote(null);
+      }
+      try {
+        const token = await getAccessToken().catch(() => null);
+        if (!token) return;
+        const res = await fetch(`${API_BASE}/api/wallet/scan-deposits`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ evmChainId: selectedEvmChain.id }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (!silent) setError(data?.error || 'Could not check deposits right now.');
+          return;
+        }
+        applySummary(data);
+        if (data?.rates?.SOL && data?.rates?.ETH) {
+          setLiveRates({ SOL: data.rates.SOL, ETH: data.rates.ETH, POL: data.rates.POL ?? 0.45 });
+        }
+
+        const newlyCredited = Number(data?.newlyCredited ?? 0);
+        const totalCredited = Number(data?.totalCreditedUsd ?? 0);
+        const belowMin = Array.isArray(data?.belowMinimum) ? data.belowMinimum : [];
+
+        if (newlyCredited > 0 && totalCredited > 0) {
+          const msg = `Detected & credited +$${totalCredited.toFixed(2)} (${newlyCredited} deposit${newlyCredited > 1 ? 's' : ''})!`;
+          setSuccessNote(msg);
+          setBelowMinNote(null);
+          toast({ title: 'Crypto Deposit Confirmed', description: msg });
+          pushNotification({
+            title: 'Crypto Deposit Credited',
+            message: msg,
+            type: 'wallet',
+            href: '/wallet',
+            userId: user?.id,
+          });
+          triggerHapticNotification('success');
+        } else if (belowMin.length > 0 && !silent) {
+          const first = belowMin[0];
+          setBelowMinNote(
+            `Found a ${first.chain} transfer worth ~$${Number(first.amountUsd).toFixed(2)} (${first.assetSymbol}), which is below the $${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} minimum crypto deposit.`
+          );
+        } else if (!silent) {
+          toast({
+            title: 'No new deposits yet',
+            description: `On-chain confirmations can take 10–60s. Minimum crypto deposit is $${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)}.`,
+          });
+        }
+        void fetchWalletBalances();
+      } catch {
+        if (!silent) setError('Could not reach deposit scanner. Try pasting your Tx hash below.');
+      } finally {
+        if (!silent) setScanningDeposits(false);
+      }
+    },
+    [authenticated, openAuthModal, getAccessToken, selectedEvmChain.id, applySummary, toast, user?.id, fetchWalletBalances]
+  );
 
   useEffect(() => {
     if (isOpen) {
       void fetchWalletBalances();
+      void syncBoundDepositAddresses();
     }
-  }, [isOpen, fetchWalletBalances]);
+  }, [isOpen, fetchWalletBalances, syncBoundDepositAddresses]);
+
+  // Gentle background deposit polling while viewing the Crypto tab
+  useEffect(() => {
+    if (!isOpen || !authenticated || tab !== 'deposit' || method !== 'crypto') return;
+    const timer = window.setInterval(() => {
+      void handleScanDeposits(true);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, authenticated, tab, method, handleScanDeposits]);
+
+  const activeDepositAddress = useMemo(() => {
+    if (chainType === 'solana') {
+      return boundAddresses?.solanaAddress || activeSolWallet?.address || '';
+    }
+    return (
+      boundAddresses?.evmAddress ||
+      activeEvmWallet?.address ||
+      (user?.wallet?.address?.startsWith('0x') ? user.wallet.address : '')
+    );
+  }, [chainType, boundAddresses?.solanaAddress, boundAddresses?.evmAddress, activeSolWallet?.address, activeEvmWallet?.address, user?.wallet?.address]);
 
   const cardUsd = useMemo(() => {
     const n = Number(cardUsdInput);
@@ -240,16 +401,22 @@ export function DepositSheet() {
   }, [cryptoAmountInput]);
 
   const cryptoUsdEstimate = useMemo(() => {
-    if (chainType === 'solana') return Number((cryptoAmt * SOL_USD_RATE).toFixed(2));
-    const rate = selectedEvmChain.nativeCurrency.symbol === 'POL' ? 0.45 : 3233;
+    if (chainType === 'solana') return Number((cryptoAmt * liveRates.SOL).toFixed(2));
+    const rate = selectedEvmChain.nativeCurrency.symbol === 'POL' ? liveRates.POL : liveRates.ETH;
     return Number((cryptoAmt * rate).toFixed(2));
-  }, [chainType, cryptoAmt, selectedEvmChain.nativeCurrency.symbol]);
+  }, [chainType, cryptoAmt, selectedEvmChain.nativeCurrency.symbol, liveRates]);
 
   const cryptoBonus = calcFirstDepositBonus(cryptoUsdEstimate, bonusEligible);
+  const cryptoBelowMinimum = cryptoAmt > 0 && cryptoUsdEstimate < MIN_CRYPTO_DEPOSIT_USD;
 
   const copyText = (value: string, key: string) => {
     navigator.clipboard.writeText(value);
     setCopiedKey(key);
+    triggerHaptic('light');
+    toast({
+      title: 'Address Copied',
+      description: `Minimum crypto deposit: $${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} USD.`,
+    });
     setTimeout(() => setCopiedKey(null), 1800);
   };
 
@@ -414,8 +581,9 @@ export function DepositSheet() {
         throw new Error(data?.error || 'Could not initialize card checkout.');
       }
 
-      if (data.mode === 'stripe' && typeof data.url === 'string' && data.url.startsWith('https://')) {
-        window.location.assign(data.url);
+      const checkoutUrl = typeof data.checkoutUrl === 'string' ? data.checkoutUrl : data.url;
+      if (data.mode === 'stripe' && typeof checkoutUrl === 'string' && checkoutUrl.startsWith('https://')) {
+        window.location.assign(checkoutUrl);
         return;
       }
 
@@ -458,6 +626,10 @@ export function DepositSheet() {
     }
     if (cryptoAmt <= 0) {
       setError('Enter a valid deposit amount.');
+      return;
+    }
+    if (cryptoUsdEstimate < MIN_CRYPTO_DEPOSIT_USD) {
+      setError(`Minimum crypto deposit is $${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} USD (currently ~$${cryptoUsdEstimate.toFixed(2)}).`);
       return;
     }
     setCryptoLoading(true);
@@ -676,9 +848,9 @@ export function DepositSheet() {
 
   const cryptoPresets =
     chainType === 'solana'
-      ? [0.02, 0.05, 0.1, 0.25]
+      ? [0.04, 0.1, 0.25, 0.5]
       : selectedEvmChain.nativeCurrency.symbol === 'POL'
-      ? [5, 10, 25, 50]
+      ? [15, 25, 50, 100]
       : [0.002, 0.005, 0.01, 0.02];
 
   return (
@@ -920,15 +1092,17 @@ export function DepositSheet() {
               </div>
             )}
 
-            {/* 3. CRYPTO (SOLANA / EVM) PANEL */}
+            {/* 3. CRYPTO (ACCOUNT-BOUND DEPOSIT ADDRESS — SOLANA / EVM) PANEL */}
             {method === 'crypto' && (
               <div className="space-y-3">
+                {/* Network Switcher */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setChainType('solana');
                       setCryptoAmountInput('0.05');
+                      setBelowMinNote(null);
                     }}
                     className={`flex items-center justify-between rounded-2xl border p-3 text-left transition-all ${
                       chainType === 'solana'
@@ -941,7 +1115,7 @@ export function DepositSheet() {
                         Solana · {SOLANA_CLUSTER_NAME === 'devnet' ? 'Devnet' : 'Mainnet'}
                       </div>
                       <div className="font-mono text-[10px] text-slate-400 mt-0.5 tabular-nums">
-                        Wallet: {solBalance !== null ? `${solBalance} SOL` : '—'}
+                        SOL · USDC · USDT
                       </div>
                     </div>
                     <span className={`h-2.5 w-2.5 rounded-full ${chainType === 'solana' ? 'bg-[#22c55e]' : 'bg-slate-700'}`} />
@@ -951,7 +1125,8 @@ export function DepositSheet() {
                     type="button"
                     onClick={() => {
                       setChainType('evm');
-                      setCryptoAmountInput(selectedEvmChain.nativeCurrency.symbol === 'POL' ? '10' : '0.005');
+                      setCryptoAmountInput(selectedEvmChain.nativeCurrency.symbol === 'POL' ? '15' : '0.005');
+                      setBelowMinNote(null);
                     }}
                     className={`flex items-center justify-between rounded-2xl border p-3 text-left transition-all ${
                       chainType === 'evm'
@@ -960,9 +1135,9 @@ export function DepositSheet() {
                     }`}
                   >
                     <div>
-                      <div className="text-xs font-bold text-white">EVM · Base / ETH</div>
+                      <div className="text-xs font-bold text-white">EVM · Multi-Chain</div>
                       <div className="font-mono text-[10px] text-slate-400 mt-0.5 tabular-nums">
-                        Wallet: {evmBalance !== null ? `${evmBalance} ETH` : '—'}
+                        ETH · POL · USDC · USDT
                       </div>
                     </div>
                     <span className={`h-2.5 w-2.5 rounded-full ${chainType === 'evm' ? 'bg-[#22c55e]' : 'bg-slate-700'}`} />
@@ -988,35 +1163,116 @@ export function DepositSheet() {
                   </div>
                 )}
 
-                <div className="rounded-2xl border border-white/[0.08] bg-[#080C0F] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span>Amount ({chainType === 'solana' ? 'SOL' : selectedEvmChain.nativeCurrency.symbol})</span>
-                    <span className="font-mono tabular-nums">
-                      ≈ ${cryptoUsdEstimate.toFixed(2)}
-                      {cryptoBonus > 0 ? ` (+$${cryptoBonus.toFixed(2)} bonus)` : ''}
-                    </span>
+                {/* Account-Bound Personal Deposit Address Card */}
+                {!authenticated ? (
+                  <div className="rounded-2xl border border-[#22c55e]/30 bg-[#0F1B14] p-4 text-center space-y-2.5">
+                    <Wallet size={20} className="mx-auto text-[#4ade80]" />
+                    <p className="text-xs font-bold text-white">Sign in to view your personal deposit address</p>
+                    <p className="text-[11px] text-slate-400">
+                      Every SIDEBET account gets a unique Solana &amp; EVM deposit address bound to your profile. Minimum deposit: ${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal()}
+                      className="rounded-xl bg-[#22c55e] hover:bg-[#16a34a] px-4 py-2 text-xs font-extrabold text-black"
+                    >
+                      Sign In
+                    </button>
                   </div>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.001"
-                    value={cryptoAmountInput}
-                    onChange={(e) => setCryptoAmountInput(e.target.value)}
-                    className="w-full bg-transparent font-mono text-2xl font-black text-white focus:outline-none tabular-nums"
-                  />
-                  <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-white/5">
-                    {cryptoPresets.map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setCryptoAmountInput(String(val))}
-                        className="rounded-xl border border-white/10 bg-[#121820] py-1.5 text-[11px] font-mono text-slate-200 hover:border-[#22c55e]/50 tabular-nums"
-                      >
-                        {val} {chainType === 'solana' ? 'SOL' : selectedEvmChain.nativeCurrency.symbol}
-                      </button>
-                    ))}
+                ) : (
+                  <div className="rounded-2xl border border-[#22c55e]/35 bg-[#0A140F] p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-extrabold text-white">
+                          Your {chainType === 'solana' ? 'Solana' : selectedEvmChain.name} Deposit Address
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          Bound to your SIDEBET account · Send crypto directly here
+                        </p>
+                      </div>
+                      <span className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2 py-1 font-mono text-[10px] font-bold text-amber-300 whitespace-nowrap shrink-0">
+                        Min ${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)}
+                      </span>
+                    </div>
+
+                    {activeDepositAddress ? (
+                      <div className="flex flex-col sm:flex-row items-center gap-3.5">
+                        <div className="shrink-0 rounded-2xl bg-white p-2.5 shadow-md">
+                          <QRCodeSVG
+                            value={activeDepositAddress}
+                            size={108}
+                            level="M"
+                            bgColor="#FFFFFF"
+                            fgColor="#07110E"
+                          />
+                        </div>
+                        <div className="w-full min-w-0 space-y-2.5">
+                          <div className="rounded-xl border border-white/10 bg-[#070B0E] px-3 py-2.5">
+                            <p className="font-mono text-[11px] leading-relaxed text-[#E8F2EC] break-all select-all">
+                              {activeDepositAddress}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => copyText(activeDepositAddress, 'bound')}
+                              className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] px-3.5 py-2 text-xs font-extrabold text-black transition-all whitespace-nowrap"
+                            >
+                              {copiedKey === 'bound' ? <Check size={14} /> : <Copy size={14} />}
+                              <span>{copiedKey === 'bound' ? 'Copied!' : 'Copy Address'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={scanningDeposits}
+                              onClick={() => void handleScanDeposits(false)}
+                              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#121820] hover:bg-[#18222b] px-3 py-2 text-xs font-semibold text-white transition-all whitespace-nowrap disabled:opacity-50"
+                            >
+                              <RefreshCw size={13} className={scanningDeposits ? 'animate-spin text-[#4ade80]' : 'text-[#4ade80]'} />
+                              <span>{scanningDeposits ? 'Checking...' : 'Check Deposit'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#070B0E] p-4 text-xs text-slate-400">
+                        <Loader2 size={14} className="animate-spin text-[#4ade80]" />
+                        <span>{bindingAddresses ? 'Preparing your account deposit address...' : 'Provisioning wallet address...'}</span>
+                      </div>
+                    )}
+
+                    <div className="flex items-start gap-2 rounded-xl border border-white/[0.06] bg-[#070B0E]/80 px-3 py-2 text-[10px] leading-relaxed text-slate-300">
+                      <AlertCircle size={13} className="text-amber-400 shrink-0 mt-0.5" />
+                      <span>
+                        Only send{' '}
+                        <strong className="text-white">
+                          {chainType === 'solana'
+                            ? 'SOL, USDC, or USDT on Solana'
+                            : `${selectedEvmChain.nativeCurrency.symbol}, USDC${selectedEvmChain.id === 8453 ? '' : ', or USDT'} on ${selectedEvmChain.name}`}
+                        </strong>
+                        . Minimum deposit is <strong className="text-amber-300">${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} USD</strong> (transfers under ${MIN_CRYPTO_DEPOSIT_USD} are not credited).
+                        {bonusEligible && ' Your first verified deposit earns a +50% bonus match up to $25!'}
+                      </span>
+                    </div>
+
+                    {belowMinNote && (
+                      <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                        {belowMinNote}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-0.5">
+                      <span>
+                        On-chain balance:{' '}
+                        <strong className="text-slate-200 tabular-nums">
+                          {chainType === 'solana'
+                            ? solBalance !== null ? `${solBalance} SOL` : '—'
+                            : evmBalance !== null ? `${evmBalance} ${selectedEvmChain.nativeCurrency.symbol}` : '—'}
+                        </strong>
+                      </span>
+                      <span>Auto-checks every 15s</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {chainType === 'solana' && SOLANA_CLUSTER_NAME === 'devnet' && (
                   <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#22c55e]/20 bg-[#0D1A14] px-3 py-2 text-xs">
@@ -1033,53 +1289,78 @@ export function DepositSheet() {
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  disabled={cryptoLoading || cryptoAmt <= 0}
-                  onClick={() => void handleCryptoDeposit()}
-                  className="w-full min-h-[46px] rounded-2xl bg-[#22c55e] hover:bg-[#16a34a] text-xs font-extrabold text-black shadow-lg shadow-[#22c55e]/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {cryptoLoading ? <Loader2 size={15} className="animate-spin" /> : <Wallet size={15} />}
-                  <span>
-                    {cryptoLoading
-                      ? 'Confirming & Verifying...'
-                      : `Deposit ${cryptoAmt} ${chainType === 'solana' ? 'SOL' : selectedEvmChain.nativeCurrency.symbol}`}
-                  </span>
-                </button>
+                {/* Secondary: Direct Transfer from Funded Embedded Wallet ($5 min) */}
+                <div className="rounded-2xl border border-white/[0.06] bg-[#080C0F] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowDirectSend((v) => !v)}
+                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-[11px] font-semibold text-slate-300 hover:text-white transition-colors"
+                  >
+                    <span>Already funded? Pay directly in 1 tap (Min ${MIN_CRYPTO_DEPOSIT_USD})</span>
+                    {showDirectSend ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                  {showDirectSend && (
+                    <div className="border-t border-white/[0.06] p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Amount ({chainType === 'solana' ? 'SOL' : selectedEvmChain.nativeCurrency.symbol})</span>
+                        <span className={`font-mono tabular-nums ${cryptoBelowMinimum ? 'text-rose-400' : ''}`}>
+                          ≈ ${cryptoUsdEstimate.toFixed(2)}
+                          {cryptoBonus > 0 && !cryptoBelowMinimum ? ` (+$${cryptoBonus.toFixed(2)} bonus)` : ''}
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.001"
+                        min="0.001"
+                        value={cryptoAmountInput}
+                        onChange={(e) => setCryptoAmountInput(e.target.value)}
+                        className="w-full rounded-xl border border-white/10 bg-[#0D1217] px-3 py-2 font-mono text-lg font-black text-white focus:border-[#22c55e] focus:outline-none tabular-nums"
+                      />
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {cryptoPresets.map((val) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setCryptoAmountInput(String(val))}
+                            className="rounded-xl border border-white/10 bg-[#121820] py-1.5 text-[10px] font-mono text-slate-200 hover:border-[#22c55e]/50 tabular-nums"
+                          >
+                            {val} {chainType === 'solana' ? 'SOL' : selectedEvmChain.nativeCurrency.symbol}
+                          </button>
+                        ))}
+                      </div>
+                      {cryptoBelowMinimum && (
+                        <p className="text-[11px] text-rose-300">
+                          Minimum crypto deposit is ${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} USD.
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={cryptoLoading || cryptoAmt <= 0 || cryptoBelowMinimum}
+                        onClick={() => void handleCryptoDeposit()}
+                        className="w-full min-h-[42px] rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-xs font-extrabold text-black transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        {cryptoLoading ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />}
+                        <span>
+                          {cryptoLoading
+                            ? 'Confirming & Verifying...'
+                            : `Transfer ${cryptoAmt} ${chainType === 'solana' ? 'SOL' : selectedEvmChain.nativeCurrency.symbol}`}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-                {/* Treasury copy + External Tx verification */}
-                <div className="rounded-2xl border border-white/[0.06] bg-[#080C0F] p-3 space-y-2">
+                {/* Manual Tx Hash Verification */}
+                <div className="rounded-2xl border border-white/[0.06] bg-[#080C0F] px-3.5 py-2.5 space-y-2">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-mono uppercase text-slate-500 block">
-                        Direct {chainType === 'solana' ? 'Solana' : selectedEvmChain.name} Vault Address
-                      </span>
-                      <span className="font-mono text-slate-200 truncate block">
-                        {shorten(chainType === 'solana' ? SOLANA_TREASURY_PUBKEY : EVM_TREASURY_ADDRESS)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyText(
-                            chainType === 'solana' ? SOLANA_TREASURY_PUBKEY : EVM_TREASURY_ADDRESS,
-                            'vault'
-                          )
-                        }
-                        className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#121820] px-2.5 py-1.5 text-[10px] font-mono text-[#4ade80] hover:bg-[#18222b]"
-                      >
-                        {copiedKey === 'vault' ? <Check size={11} /> : <Copy size={11} />}
-                        <span>{copiedKey === 'vault' ? 'Copied' : 'Copy Vault'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowManualVerify((v) => !v)}
-                        className="rounded-xl border border-white/10 bg-[#121820] px-2.5 py-1.5 text-[10px] font-semibold text-slate-300 hover:text-white"
-                      >
-                        Verify Tx
-                      </button>
-                    </div>
+                    <span className="text-slate-400">Sent native ETH/POL or want instant credit?</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowManualVerify((v) => !v)}
+                      className="rounded-lg border border-white/10 bg-[#121820] px-2.5 py-1 text-[10px] font-semibold text-[#4ade80] hover:bg-[#18222b] whitespace-nowrap shrink-0"
+                    >
+                      {showManualVerify ? 'Hide' : 'Paste Tx Hash'}
+                    </button>
                   </div>
 
                   {showManualVerify && (
@@ -1097,7 +1378,7 @@ export function DepositSheet() {
                         onClick={() => void handleManualTxVerify()}
                         className="rounded-xl bg-[#22c55e] px-3 py-2 text-[11px] font-bold text-black hover:bg-[#16a34a] disabled:opacity-50 whitespace-nowrap shrink-0"
                       >
-                        {verifyingTx ? 'Verifying...' : 'Credit'}
+                        {verifyingTx ? 'Verifying...' : 'Verify'}
                       </button>
                     </div>
                   )}
@@ -1128,7 +1409,7 @@ export function DepositSheet() {
                     <Lock size={14} className="text-amber-400 shrink-0" />
                   )}
                   <span className={hasRealDeposit ? 'text-slate-200' : 'text-amber-100'}>
-                    1. Verified deposit ($1+) on file
+                    1. Verified deposit on file (Crypto min ${MIN_CRYPTO_DEPOSIT_USD})
                   </span>
                 </div>
                 {!hasRealDeposit && (

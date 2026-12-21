@@ -104,11 +104,17 @@ router.get("/cashier/packages", async (_req, res) => {
 
 // USD Card Cashier packages for unified Deposit Sheet
 router.get("/cashier/usd-packages", (_req, res) => {
-  const cardMode = process.env.STRIPE_SECRET_KEY ? "stripe" : "privy_onramp";
+  const stripeEnabled = Boolean(process.env.STRIPE_SECRET_KEY);
+  const telegramStarsEnabled = Boolean(process.env.TELEGRAM_BOT_TOKEN);
+  const cardMode = stripeEnabled ? "stripe" : "privy_onramp";
   return res.json({
     packages: USD_DEPOSIT_PACKAGES,
     cardMode,
-    stripeEnabled: Boolean(process.env.STRIPE_SECRET_KEY),
+    stripeEnabled,
+    telegramStarsEnabled,
+    cryptoEnabled: true,
+    minCryptoDepositUsd: 5,
+    minCardDepositUsd: 2,
   });
 });
 
@@ -162,6 +168,7 @@ router.post("/cashier/usd-checkout", async (req, res) => {
 
     return res.json({
       mode: "stripe",
+      url: session.url,
       checkoutUrl: session.url,
       sessionId: session.id,
       amountUsd,
@@ -327,15 +334,17 @@ router.post("/cashier/webhook", async (req, res) => {
   let event: any;
 
   try {
-    if (process.env.STRIPE_WEBHOOK_SECRET && sig) {
-      event = stripe.webhooks.constructEvent(
-        req.body,
-        sig,
-        process.env.STRIPE_WEBHOOK_SECRET,
-      );
-    } else {
-      event = req.body;
+    if (!process.env.STRIPE_WEBHOOK_SECRET) {
+      return res.status(503).send("Webhook Error: STRIPE_WEBHOOK_SECRET not configured.");
     }
+    if (!sig) {
+      return res.status(400).send("Webhook Error: Missing stripe-signature header.");
+    }
+    event = stripe.webhooks.constructEvent(
+      req.body,
+      sig,
+      process.env.STRIPE_WEBHOOK_SECRET,
+    );
   } catch (err: any) {
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }

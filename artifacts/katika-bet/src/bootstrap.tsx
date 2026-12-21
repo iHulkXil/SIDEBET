@@ -20,21 +20,27 @@ export { SOLANA_CAIP_CHAIN, SOLANA_CLUSTER_NAME, SOLANA_RPC_URL, SOLANA_WS_URL }
 
 const privyAppId = (import.meta.env.VITE_PRIVY_APP_ID || 'cmske7xuh00750djms91aexl3').trim();
 
-const solanaRpcs = (
-  SOLANA_CAIP_CHAIN === 'solana:devnet'
-    ? {
+function buildSolanaRpcs(): NonNullable<PrivyClientConfig['solana']>['rpcs'] | undefined {
+  try {
+    if (SOLANA_CAIP_CHAIN === 'solana:devnet') {
+      return {
         'solana:devnet': {
           rpc: createSolanaRpc(SOLANA_RPC_URL),
           rpcSubscriptions: createSolanaRpcSubscriptions(SOLANA_WS_URL),
         },
-      }
-    : {
-        'solana:mainnet': {
-          rpc: createSolanaRpc(SOLANA_RPC_URL),
-          rpcSubscriptions: createSolanaRpcSubscriptions(SOLANA_WS_URL),
-        },
-      }
-) as NonNullable<PrivyClientConfig['solana']>['rpcs'];
+      } as NonNullable<PrivyClientConfig['solana']>['rpcs'];
+    }
+    return {
+      'solana:mainnet': {
+        rpc: createSolanaRpc(SOLANA_RPC_URL),
+        rpcSubscriptions: createSolanaRpcSubscriptions(SOLANA_WS_URL),
+      },
+    } as NonNullable<PrivyClientConfig['solana']>['rpcs'];
+  } catch (err) {
+    console.warn('Solana RPC client initialization skipped:', err);
+    return undefined;
+  }
+}
 
 function signalReady() {
   try {
@@ -47,6 +53,8 @@ function signalReady() {
 }
 
 export function mountApp(rootEl: HTMLElement) {
+  const solanaRpcs = buildSolanaRpcs();
+
   createRoot(rootEl).render(
     <ErrorBoundary>
       <PrivyProvider
@@ -68,9 +76,7 @@ export function mountApp(rootEl: HTMLElement) {
             ethereum: { createOnLogin: 'all-users' },
             solana: { createOnLogin: 'all-users' },
           },
-          solana: {
-            rpcs: solanaRpcs,
-          },
+          ...(solanaRpcs ? { solana: { rpcs: solanaRpcs } } : {}),
         }}
       >
         <SidebetAuthProvider>

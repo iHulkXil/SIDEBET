@@ -21,7 +21,7 @@ import { NotificationsMenu } from '@/components/notifications-menu';
 import { MyBets } from '@/components/my-bets';
 import { fetchPositions, type Position } from '@/lib/markets-api';
 import { useUserAvatar } from '@/lib/avatar';
-import { useUserWalletBalance } from '@/lib/balance';
+import { MIN_CRYPTO_DEPOSIT_USD, useUserWalletBalance } from '@/lib/balance';
 import { useDepositSheet } from '@/lib/deposit-sheet';
 import { useKyc } from '@/lib/kyc';
 import {
@@ -58,13 +58,12 @@ export function CryptoWalletDashboard() {
   const { openDepositSheet } = useDepositSheet();
   const { toast } = useToast();
 
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<'sol' | 'evm' | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
   const [starsLoading, setStarsLoading] = useState(false);
 
-  const activeSolAddr = wallets?.[0]?.address;
-  const activeEvmAddr = evmWallets?.[0]?.address || user?.wallet?.address;
-  const walletAddress = activeSolAddr || activeEvmAddr || '';
+  const activeSolAddr = wallets?.[0]?.address || '';
+  const activeEvmAddr = evmWallets?.[0]?.address || (user?.wallet?.address?.startsWith('0x') ? user.wallet.address : '');
   const inTelegram = isTelegramWebApp();
   const effectiveKycComplete = kycCtxComplete || summaryKycComplete;
 
@@ -185,11 +184,16 @@ export function CryptoWalletDashboard() {
   const openCount = positions.filter((p) => p.status === 'open').length;
   const totalStakedSOL = positions.reduce((acc, p) => acc + (p.amount || 0), 0);
 
-  const copyAddress = () => {
-    if (!walletAddress) return;
-    navigator.clipboard.writeText(walletAddress);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyBoundAddress = (addr: string, key: 'sol' | 'evm') => {
+    if (!addr) return;
+    navigator.clipboard.writeText(addr);
+    setCopiedKey(key);
+    triggerHaptic('light');
+    toast({
+      title: `${key === 'sol' ? 'Solana' : 'EVM'} Deposit Address Copied`,
+      description: `Minimum crypto deposit is $${MIN_CRYPTO_DEPOSIT_USD.toFixed(2)} USD.`,
+    });
+    setTimeout(() => setCopiedKey(null), 2000);
   };
 
   const buyWithStars = async (amountStars: number) => {
@@ -337,10 +341,10 @@ export function CryptoWalletDashboard() {
             <button
               type="button"
               onClick={() => openDepositSheet({ initialTab: 'deposit', preferredMethod: 'crypto' })}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-[#121820] hover:bg-[#18222b] px-4 py-2.5 text-xs font-bold text-white transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-[#22c55e]/35 bg-[#0F1E16] hover:bg-[#14281d] px-4 py-2.5 text-xs font-bold text-[#4ade80] transition-all whitespace-nowrap shrink-0"
             >
               <Wallet size={14} className="text-[#4ade80]" />
-              <span>Deposit SOL / ETH</span>
+              <span>Deposit Crypto (Min ${MIN_CRYPTO_DEPOSIT_USD})</span>
             </button>
             {inTelegram && (
               <div className="flex flex-wrap gap-2">
@@ -361,19 +365,51 @@ export function CryptoWalletDashboard() {
             )}
           </div>
 
-          {walletAddress && (
-            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/30 px-3 py-2">
-              <span className="text-[10px] text-slate-400 uppercase tracking-wider">Wallet Address</span>
-              <span className="font-mono text-xs text-slate-200 truncate flex-1">
-                {walletAddress.slice(0, 8)}...{walletAddress.slice(-6)}
-              </span>
-              <button
-                type="button"
-                onClick={copyAddress}
-                className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 hover:bg-white/20 text-white"
-              >
-                {copied ? <Check size={14} className="text-[#4ade80]" /> : <Copy size={14} />}
-              </button>
+          {(activeSolAddr || activeEvmAddr) && (
+            <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+              {activeSolAddr && (
+                <div className="rounded-2xl border border-white/10 bg-black/35 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#4ade80] font-bold">
+                      Solana Deposit Address (Min ${MIN_CRYPTO_DEPOSIT_USD})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyBoundAddress(activeSolAddr, 'sol')}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2 py-1 text-[10px] font-semibold text-white"
+                    >
+                      {copiedKey === 'sol' ? <Check size={11} className="text-[#4ade80]" /> : <Copy size={11} />}
+                      <span>{copiedKey === 'sol' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <p className="font-mono text-[11px] text-slate-200 truncate">
+                    {activeSolAddr}
+                  </p>
+                  <p className="text-[10px] text-slate-400">SOL · USDC · USDT on Solana</p>
+                </div>
+              )}
+
+              {activeEvmAddr && (
+                <div className="rounded-2xl border border-white/10 bg-black/35 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-sky-400 font-bold">
+                      EVM Deposit Address (Min ${MIN_CRYPTO_DEPOSIT_USD})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyBoundAddress(activeEvmAddr, 'evm')}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2 py-1 text-[10px] font-semibold text-white"
+                    >
+                      {copiedKey === 'evm' ? <Check size={11} className="text-[#4ade80]" /> : <Copy size={11} />}
+                      <span>{copiedKey === 'evm' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <p className="font-mono text-[11px] text-slate-200 truncate">
+                    {activeEvmAddr}
+                  </p>
+                  <p className="text-[10px] text-slate-400">Base · Ethereum · Arbitrum · Polygon</p>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -398,7 +434,7 @@ export function CryptoWalletDashboard() {
                 ) : (
                   <Lock size={14} className="text-amber-400 shrink-0" />
                 )}
-                <span>Verified Deposit ($1+)</span>
+                <span>Verified Deposit (Crypto min ${MIN_CRYPTO_DEPOSIT_USD})</span>
               </span>
               {!hasRealDeposit && (
                 <button

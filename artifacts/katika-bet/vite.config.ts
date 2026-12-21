@@ -59,8 +59,13 @@ export default defineConfig({
     include: [
       'react',
       'react-dom',
+      'react-dom/client',
       'wouter',
       'lucide-react',
+      '@tanstack/react-query',
+      '@privy-io/react-auth',
+      '@privy-io/react-auth/solana',
+      '@solana/kit',
     ],
     esbuildOptions: {
       plugins: [
@@ -112,10 +117,10 @@ export default defineConfig({
         // Only split pure, self-contained heavy libs.
         manualChunks(id) {
           if (!id.includes('node_modules')) return;
-          if (id.includes('three') || id.includes('@react-three')) {
+          if (id.includes('/three/') || id.includes('@react-three')) {
             return 'three-vendor';
           }
-          if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) {
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
             return 'react-vendor';
           }
         },

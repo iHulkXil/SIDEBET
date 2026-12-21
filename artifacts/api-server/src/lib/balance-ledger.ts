@@ -5,6 +5,9 @@ export const SOL_USD_RATE = 148.5;
 export const ETH_USD_RATE = 3233.0;
 export const POL_USD_RATE = 0.45;
 
+/** Minimum deposit amount for crypto rails (USD equivalent). */
+export const MIN_CRYPTO_DEPOSIT_USD = 5;
+
 /** One-time soft-launch welcome credit after Level-1 KYC (USD). */
 export const WELCOME_BONUS_USD = 2;
 
@@ -16,6 +19,27 @@ const DATA_DIR = path.resolve(process.cwd(), ".data");
 const BALANCES_FILE = path.join(DATA_DIR, "sidebet_balances.json");
 const DEPOSITS_FILE = path.join(DATA_DIR, "sidebet_deposits.json");
 const WITHDRAWALS_FILE = path.join(DATA_DIR, "sidebet_withdrawals.json");
+const DEPOSIT_ADDRESSES_FILE = path.join(DATA_DIR, "sidebet_deposit_addresses.json");
+
+export interface CryptoUsdRates {
+  SOL: number;
+  ETH: number;
+  POL: number;
+  USDC: number;
+  USDT: number;
+  updatedAt: string;
+  source: "live" | "fallback";
+}
+
+export interface BoundDepositAddresses {
+  userId: string;
+  solanaAddress?: string;
+  solanaBoundAt?: string;
+  evmAddress?: string;
+  evmBoundAt?: string;
+  lastScannedAt?: string;
+  updatedAt: string;
+}
 
 export interface BalanceEntry {
   balanceUsd: number;
@@ -387,4 +411,153 @@ export function grantWelcomeBonusIfNeeded(userId: string): {
   };
   saveStore(store);
   return { creditedUsd: WELCOME_BONUS_USD, balanceUsd: next, alreadyGranted: false };
+}
+
+type DepositAddressStore = Record<string, BoundDepositAddresses>;
+
+function loadDepositAddresses(): DepositAddressStore {
+  try {
+    if (fs.existsSync(DEPOSIT_ADDRESSES_FILE)) {
+      const raw = fs.readFileSync(DEPOSIT_ADDRESSES_FILE, "utf-8");
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return parsed as DepositAddressStore;
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to read sidebet_deposit_addresses.json:", err);
+  }
+  return {};
+}
+
+function saveDepositAddresses(store: DepositAddressStore): void {
+  try {
+    ensureDataDir();
+    fs.writeFileSync(DEPOSIT_ADDRESSES_FILE, JSON.stringify(store, null, 2), "utf-8");
+  } catch (err) {
+    console.error("Failed to persist sidebet_deposit_addresses.json:", err);
+  }
+}
+
+export function getUserDepositAddresses(userId: string): BoundDepositAddresses | null {
+  if (!userId) return null;
+  const store = loadDepositAddresses();
+  return store[userId] ?? null;
+}
+
+export function bindUserDepositAddresses(input: {
+  userId: string;
+  solanaAddress?: string;
+  evmAddress?: string;
+}): { ok: boolean; record?: BoundDepositAddresses; error?: string; conflict?: boolean } {
+  const store = loadDepositAddresses();
+  const nowIso = new Date().toISOString();
+  const cleanSol = input.solanaAddress?.trim() || undefined;
+  const cleanEvm = input.evmAddress?.trim().toLowerCase() || undefined;
+
+  // Prevent another account from claiming an already-bound deposit address
+  for (const [otherUserId, rec] of Object.entries(store)) {
+    if (otherUserId === input.userId) continue;
+    if (cleanSol && rec.solanaAddress === cleanSol) {
+      return {
+        ok: false,
+        conflict: true,
+        error: "This Solana deposit address is already bound to another account.",
+      };
+    }
+    if (cleanEvm && rec.evmAddress?.toLowerCase() === cleanEvm) {
+      return {
+        ok: false,
+        conflict: true,
+        error: "This EVM deposit address is already bound to another account.",
+      };
+    }
+  }
+
+  const prev = store[input.userId];
+  const next: BoundDepositAddresses = {
+    userId: input.userId,
+    solanaAddress: prev?.solanaAddress ?? cleanSol,
+    solanaBoundAt: prev?.solanaBoundAt ?? (cleanSol ? nowIso : undefined),
+    evmAddress: prev?.evmAddress ?? cleanEvm,
+    evmBoundAt: prev?.evmBoundAt ?? (cleanEvm ? nowIso : undefined),
+    lastScannedAt: prev?.lastScannedAt,
+    updatedAt: nowIso,
+  };
+
+  // Preserve original boundAt when unchanged; allow updating only if previously unset
+  if (!prev?.solanaAddress && cleanSol) {
+    next.solanaAddress = cleanSol;
+    next.solanaBoundAt = nowIso;
+  }
+  if (!prev?.evmAddress && cleanEvm) {
+    next.evmAddress = cleanEvm;
+    next.evmBoundAt = nowIso;
+  }
+
+  store[input.userId] = next;
+  saveDepositAddresses(store);
+  return { ok: true, record: next };
+}
+
+export function markDepositAddressesScanned(userId: string): void {
+  if (!userId) return;
+  const store = loadDepositAddresses();
+  if (!store[userId]) return;
+  store[userId].lastScannedAt = new Date().toISOString();
+  store[userId].updatedAt = store[userId].lastScannedAt;
+  saveDepositAddresses(store);
+}
+
+let cachedRates: { data: CryptoUsdRates; expiresAt: number } | null = null;
+
+export async function getCryptoUsdRates(): Promise<CryptoUsdRates> {
+  const now = Date.now();
+  if (cachedRates && cachedRates.expiresAt > now) {
+    return cachedRates.data;
+  }
+
+  const fallback: CryptoUsdRates = {
+    SOL: SOL_USD_RATE,
+    ETH: ETH_USD_RATE,
+    POL: POL_USD_RATE,
+    USDC: 1,
+    USDT: 1,
+    updatedAt: new Date().toISOString(),
+    source: "fallback",
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(
+      "https://api.coingecko.com/api/v3/simple/price?ids=solana,ethereum,matic-network&vs_currencies=usd",
+      { signal: controller.signal },
+    );
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`Price HTTP ${res.status}`);
+    const json = (await res.json()) as {
+      solana?: { usd?: number };
+      ethereum?: { usd?: number };
+      "matic-network"?: { usd?: number };
+    };
+    const sol = Number(json?.solana?.usd);
+    const eth = Number(json?.ethereum?.usd);
+    const pol = Number(json?.["matic-network"]?.usd);
+
+    const live: CryptoUsdRates = {
+      SOL: Number.isFinite(sol) && sol > 1 ? Number(sol.toFixed(2)) : SOL_USD_RATE,
+      ETH: Number.isFinite(eth) && eth > 100 ? Number(eth.toFixed(2)) : ETH_USD_RATE,
+      POL: Number.isFinite(pol) && pol > 0.05 ? Number(pol.toFixed(4)) : POL_USD_RATE,
+      USDC: 1,
+      USDT: 1,
+      updatedAt: new Date().toISOString(),
+      source: "live",
+    };
+    cachedRates = { data: live, expiresAt: now + 60_000 };
+    return live;
+  } catch {
+    cachedRates = { data: fallback, expiresAt: now + 30_000 };
+    return fallback;
+  }
 }

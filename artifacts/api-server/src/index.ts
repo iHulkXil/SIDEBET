@@ -27,8 +27,36 @@ if (process.env.NODE_ENV === "production") {
   const distDir = resolveFrontendDist();
   if (distDir) {
     logger.info({ distDir }, "Serving static frontend assets from api-server");
-    app.use(express.static(distDir));
-    app.get("*all", (_req, res) => {
+    app.use(
+      "/assets",
+      express.static(path.resolve(distDir, "assets"), {
+        immutable: true,
+        maxAge: "1y",
+        fallthrough: true,
+      }),
+    );
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders(res, filePath) {
+          if (filePath.endsWith(".html")) {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+            res.setHeader("Pragma", "no-cache");
+          }
+        },
+      }),
+    );
+    app.get("*all", (req, res) => {
+      if (
+        req.path.startsWith("/assets/") ||
+        req.path.startsWith("/models/") ||
+        /\.[a-zA-Z0-9]{1,8}$/.test(req.path)
+      ) {
+        res.status(404).end();
+        return;
+      }
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      res.setHeader("Pragma", "no-cache");
       res.sendFile(path.resolve(distDir, "index.html"));
     });
   }

@@ -5,8 +5,19 @@ export const WALLET_BALANCE_EVENT = 'sidebet:balance-updated';
 export const SOL_USD_RATE = 148.5;
 export const FIRST_DEPOSIT_BONUS_RATE = 0.5;
 export const FIRST_DEPOSIT_BONUS_MAX_USD = 25;
+export const MIN_CRYPTO_DEPOSIT_USD = 5;
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
+
+export interface BoundDepositAddresses {
+  userId: string;
+  solanaAddress?: string;
+  solanaBoundAt?: string;
+  evmAddress?: string;
+  evmBoundAt?: string;
+  lastScannedAt?: string;
+  updatedAt: string;
+}
 
 export interface VerifiedDepositItem {
   id: string;
@@ -46,6 +57,8 @@ export interface BalanceSummary {
   canWithdraw: boolean;
   firstDepositBonusRate: number;
   firstDepositBonusMaxUsd: number;
+  minCryptoDepositUsd: number;
+  depositAddresses: BoundDepositAddresses | null;
   deposits: VerifiedDepositItem[];
   withdrawals: WithdrawalItem[];
 }
@@ -63,6 +76,8 @@ const DEFAULT_SUMMARY: BalanceSummary = {
   canWithdraw: false,
   firstDepositBonusRate: FIRST_DEPOSIT_BONUS_RATE,
   firstDepositBonusMaxUsd: FIRST_DEPOSIT_BONUS_MAX_USD,
+  minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
+  depositAddresses: null,
   deposits: [],
   withdrawals: [],
 };
@@ -279,6 +294,8 @@ export function useUserWalletBalance() {
     bonusEligible: activeSummary.bonusEligible,
     isKycComplete: activeSummary.isKycComplete,
     canWithdraw: activeSummary.canWithdraw,
+    minCryptoDepositUsd: activeSummary.minCryptoDepositUsd ?? MIN_CRYPTO_DEPOSIT_USD,
+    depositAddresses: activeSummary.depositAddresses,
     deposits: activeSummary.deposits,
     withdrawals: activeSummary.withdrawals,
     setBalance: updateBalance,

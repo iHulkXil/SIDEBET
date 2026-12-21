@@ -3,9 +3,11 @@ import { AuthConfigError, AuthError, authenticateRequest } from "../lib/privy-au
 import {
   FIRST_DEPOSIT_BONUS_MAX_USD,
   FIRST_DEPOSIT_BONUS_RATE,
+  getUserDepositAddresses,
   getUserDeposits,
   getUserLedgerSummary,
   getUserWithdrawals,
+  MIN_CRYPTO_DEPOSIT_USD,
   SOL_USD_RATE,
 } from "../lib/balance-ledger";
 import { loadKycStore } from "../lib/kyc-store";
@@ -19,6 +21,7 @@ router.get("/balance", async (req: Request, res: Response) => {
     const summary = getUserLedgerSummary(identity.privyUserId);
     const kycRecord = loadKycStore()[identity.privyUserId];
     const isKycComplete = Boolean(kycRecord?.kycCompleted);
+    const depositAddresses = getUserDepositAddresses(identity.privyUserId);
 
     return res.json({
       success: true,
@@ -28,7 +31,9 @@ router.get("/balance", async (req: Request, res: Response) => {
       canWithdraw: summary.hasRealDeposit && isKycComplete,
       firstDepositBonusRate: FIRST_DEPOSIT_BONUS_RATE,
       firstDepositBonusMaxUsd: FIRST_DEPOSIT_BONUS_MAX_USD,
+      minCryptoDepositUsd: MIN_CRYPTO_DEPOSIT_USD,
       solUsdRate: SOL_USD_RATE,
+      depositAddresses,
       deposits: getUserDeposits(identity.privyUserId).slice(0, 10),
       withdrawals: getUserWithdrawals(identity.privyUserId).slice(0, 10),
     });

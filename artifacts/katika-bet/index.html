@@ -8,6 +8,20 @@
     <title>SIDEBET</title>
     <meta name="description" content="SIDEBET — Prediction markets, PvP arenas, and decentralized wagering." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      />
+    </noscript>
     <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
     <style>
       html, body {
@@ -32,15 +46,29 @@
         padding: 24px;
       }
       #boot-splash.boot-hidden { display: none !important; }
+      #boot-splash.boot-error .spin { display: none; }
       #boot-splash .logo { font-weight: 700; letter-spacing: 0.06em; font-size: 22px; color: #E8F2EC; }
       #boot-splash .logo span { color: #35D399; }
-      #boot-splash .msg { font-size: 13px; color: #9CA3AF; max-width: 300px; line-height: 1.45; }
+      #boot-splash .msg { font-size: 13px; color: #9CA3AF; max-width: 320px; line-height: 1.45; margin: 0; }
       #boot-splash .spin {
         width: 28px; height: 28px; border-radius: 50%;
         border: 2px solid rgba(53, 211, 153, 0.25);
         border-top-color: #35D399;
         animation: sidebet-spin 0.8s linear infinite;
       }
+      #boot-retry {
+        display: none;
+        margin-top: 6px;
+        padding: 9px 18px;
+        border-radius: 10px;
+        border: 1px solid rgba(53, 211, 153, 0.45);
+        background: #35D399;
+        color: #062018;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      #boot-splash.boot-error #boot-retry { display: inline-flex; align-items: center; }
       @keyframes sidebet-spin { to { transform: rotate(360deg); } }
       #root { min-height: 100vh; }
     </style>
@@ -51,6 +79,7 @@
       <div class="logo">SIDE<span>BET</span></div>
       <div class="spin" aria-hidden="true"></div>
       <p class="msg" id="boot-msg">Loading SIDEBET…</p>
+      <button id="boot-retry" type="button" onclick="window.location.reload()">Reload App</button>
     </div>
     <div id="root"></div>
     <script>
@@ -58,29 +87,77 @@
         var splash = document.getElementById('boot-splash');
         var msg = document.getElementById('boot-msg');
         var hidden = false;
+        var RELOAD_KEY = 'sidebet_module_reload_at';
+
+        function isModuleLoadFailure(text) {
+          if (!text) return false;
+          var s = String(text).toLowerCase();
+          return (
+            s.indexOf('importing a module script failed') !== -1 ||
+            s.indexOf('failed to fetch dynamically imported module') !== -1 ||
+            s.indexOf('error loading dynamically imported module') !== -1 ||
+            s.indexOf('failed to load module script') !== -1 ||
+            s.indexOf('outdated optimize dep') !== -1
+          );
+        }
+
+        function tryOneShotReload() {
+          try {
+            var last = Number(sessionStorage.getItem(RELOAD_KEY) || '0');
+            if (Date.now() - last > 15000) {
+              sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+              var sep = window.location.search ? '&' : '?';
+              window.location.replace(
+                window.location.pathname + window.location.search + sep + '_cb=' + Date.now() + window.location.hash
+              );
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        }
+
+        function showError(text) {
+          if (hidden || !splash || !msg) return;
+          splash.className = 'boot-error';
+          msg.textContent = text ? 'Error: ' + text : 'Failed to load SIDEBET. Please tap Reload App.';
+          msg.style.color = '#fca5a5';
+        }
+
         function hideSplash() {
           if (hidden || !splash) return;
           hidden = true;
-          splash.className = (splash.className || '') + ' boot-hidden';
+          splash.className = 'boot-hidden';
         }
+
         window.__SIDEBET_HIDE_SPLASH__ = hideSplash;
+        window.__SIDEBET_SHOW_BOOT_ERROR__ = showError;
+        window.__SIDEBET_TRY_MODULE_RELOAD__ = tryOneShotReload;
         window.addEventListener('sidebet-ready', hideSplash);
-        // Safety: if app never signals, surface a tip after 25s
+
+        window.addEventListener('vite:preloadError', function (event) {
+          if (tryOneShotReload()) {
+            event.preventDefault();
+          }
+        });
+
         setTimeout(function () {
-          if (!hidden && msg) {
-            msg.textContent = 'Still loading. If this stays blank, clear browser cache or try Chrome.';
+          if (!hidden && msg && splash && splash.className.indexOf('boot-error') === -1) {
+            msg.textContent = 'Still loading. If this stays stuck, tap Reload App or clear cache.';
+            splash.className = 'boot-error';
           }
         }, 25000);
+
         window.addEventListener('error', function (e) {
-          if (hidden || !msg) return;
           var t = (e && (e.message || (e.error && e.error.message))) || '';
-          if (t) msg.textContent = 'Error: ' + t;
+          if (isModuleLoadFailure(t) && tryOneShotReload()) return;
+          if (!hidden && t) showError(t);
         });
+
         window.addEventListener('unhandledrejection', function (e) {
-          if (hidden || !msg) return;
           var r = e && e.reason;
           var t = (r && r.message) ? r.message : String(r || '');
-          if (t) msg.textContent = 'Error: ' + t;
+          if (isModuleLoadFailure(t) && tryOneShotReload()) return;
+          if (!hidden && t) showError(t);
         });
       })();
     </script>

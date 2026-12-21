@@ -1,35 +1,37 @@
 /**
- * Thin entry: polyfills + CSS only, then dynamic-import the heavy app shell.
- * Keeps the first JS chunk small so Safari / Telegram on slow networks can paint.
+ * Entry point: polyfills + base styles run first, then mount the app directly.
+ * Using a static import here avoids dynamic import() failures ("Importing a
+ * module script failed.") on Safari / iOS Telegram WebView and eliminates the
+ * circular chunk edge between the entry chunk and bootstrap chunk.
  */
 import './lib/polyfills';
 import './index.css';
+import { mountApp } from './bootstrap';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
   throw new Error('SIDEBET root element missing');
 }
 
-const msg = document.getElementById('boot-msg');
-
 function showBootError(err: unknown) {
   console.error('SIDEBET boot failed', err);
+  const text = err instanceof Error ? err.message : String(err);
+  const win = window as unknown as {
+    __SIDEBET_SHOW_BOOT_ERROR__?: (message: string) => void;
+  };
+  if (typeof win.__SIDEBET_SHOW_BOOT_ERROR__ === 'function') {
+    win.__SIDEBET_SHOW_BOOT_ERROR__(text);
+    return;
+  }
+  const msg = document.getElementById('boot-msg');
   if (msg) {
-    const text = err instanceof Error ? err.message : String(err);
     msg.textContent = 'Boot failed: ' + text;
-    (msg as HTMLElement).style.color = '#fca5a5';
+    msg.style.color = '#fca5a5';
   }
 }
 
-// Safety tip if bootstrap chunk is slow on mobile data
-window.setTimeout(() => {
-  if (msg && msg.textContent && msg.textContent.indexOf('Loading') !== -1) {
-    msg.textContent = 'Still loading app code… stay on this screen (mobile data can take 30–60s).';
-  }
-}, 12000);
-
-import('./bootstrap')
-  .then((mod) => {
-    mod.mountApp(rootEl);
-  })
-  .catch(showBootError);
+try {
+  mountApp(rootEl);
+} catch (err) {
+  showBootError(err);
+}
