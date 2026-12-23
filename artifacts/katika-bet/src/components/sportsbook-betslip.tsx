@@ -306,7 +306,7 @@ function BetslipBody({ onClose }: { onClose?: () => void }) {
               </div>
               <p className="text-xs font-bold text-white">Your betslip is empty</p>
               <p className="text-[11px] text-slate-400 leading-relaxed">
-                Click any decimal odds button on Football, NBA, Tennis, UFC, or NFL fixtures to add selections.
+                Click any decimal odds button on Football, EA FC 27, NBA, NBA 2K, MLB, NHL, Tennis, UFC, or NFL fixtures to add selections.
               </p>
             </div>
           ) : (

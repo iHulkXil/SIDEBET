@@ -18,9 +18,30 @@ const router: IRouter = Router();
 
 ensureSportsbookAutoSettlerStarted();
 
-const VALID_SPORTS = new Set<string>(["all", "football", "basketball", "tennis", "mma", "nfl"]);
+const VALID_SPORTS = new Set<string>([
+  "all",
+  "football",
+  "eafc27",
+  "basketball",
+  "nba2k",
+  "tennis",
+  "mma",
+  "nfl",
+  "cfb",
+  "baseball",
+  "hockey",
+  "rugby",
+]);
 const VALID_STATUSES = new Set<string>(["all", "live", "upcoming", "finished"]);
-const VALID_MARKETS = new Set<string>(["h2h", "totals", "spreads"]);
+const VALID_MARKETS = new Set<string>([
+  "h2h",
+  "totals",
+  "spreads",
+  "double_chance",
+  "btts",
+  "draw_no_bet",
+  "odd_even",
+]);
 
 router.get("/sportsbook/events", async (req, res) => {
   try {

@@ -43,6 +43,8 @@ export type CharacterAssetSource =
       type: 'gltf';
       url: string;
       scale?: number;
+      forwardOffset?: number;
+      retargetFromMixamo?: boolean;
       animations?: Partial<Record<CharacterAnimState, string>>;
     }
   | {

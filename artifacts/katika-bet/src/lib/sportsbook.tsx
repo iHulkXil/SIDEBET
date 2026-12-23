@@ -14,8 +14,26 @@ import { useDepositSheet } from '@/lib/deposit-sheet';
 import { pushNotification } from '@/lib/notifications';
 import { useSidebetAuth } from '@/lib/auth';
 
-export type SportCategory = 'football' | 'basketball' | 'tennis' | 'mma' | 'nfl';
-export type MarketKey = 'h2h' | 'totals' | 'spreads';
+export type SportCategory =
+  | 'football'
+  | 'eafc27'
+  | 'basketball'
+  | 'nba2k'
+  | 'tennis'
+  | 'mma'
+  | 'nfl'
+  | 'cfb'
+  | 'baseball'
+  | 'hockey'
+  | 'rugby';
+export type MarketKey =
+  | 'h2h'
+  | 'totals'
+  | 'spreads'
+  | 'double_chance'
+  | 'btts'
+  | 'draw_no_bet'
+  | 'odd_even';
 export type EventStatus = 'live' | 'upcoming' | 'finished' | 'postponed';
 export type LegStatus = 'open' | 'won' | 'lost' | 'void';
 export type TicketStatus = 'open' | 'won' | 'lost' | 'void';
@@ -36,7 +54,7 @@ export interface SportsMarket {
 
 export interface SportsEvent {
   id: string;
-  provider: 'the_odds_api' | 'espn_public_live';
+  provider: 'the_odds_api' | 'espn_public_live' | 'virtual_esports';
   sport: SportCategory;
   sportKey: string;
   leagueId: string;

@@ -8,49 +8,36 @@ import {
   type LedgerSummary,
 } from "./balance-ledger";
 
-export type SportCategory = "football" | "basketball" | "tennis" | "mma" | "nfl";
-export type MarketKey = "h2h" | "totals" | "spreads";
-export type EventStatus = "live" | "upcoming" | "finished" | "postponed";
-export type LegStatus = "open" | "won" | "lost" | "void";
-export type TicketStatus = "open" | "won" | "lost" | "void";
-export type OddsProviderName = "the_odds_api" | "espn_public_live";
+import {
+  clampDecimalOdds,
+  type EventStatus,
+  type LegStatus,
+  type MarketKey,
+  type OddsProviderName,
+  type SportCategory,
+  type SportsEvent,
+  type SportsMarket,
+  type SportsOutcome,
+  type TicketStatus,
+} from "./sportsbook-types";
+import {
+  getVirtualEventById,
+  getVirtualSportEvents,
+  isVirtualEventId,
+} from "./virtual-sports";
 
-export interface SportsOutcome {
-  id: string;
-  name: string;
-  label: string;
-  price: number;
-  point?: number;
-}
-
-export interface SportsMarket {
-  key: MarketKey;
-  label: string;
-  outcomes: SportsOutcome[];
-}
-
-export interface SportsEvent {
-  id: string;
-  provider: OddsProviderName;
-  sport: SportCategory;
-  sportKey: string;
-  leagueId: string;
-  leagueTitle: string;
-  homeTeam: string;
-  awayTeam: string;
-  homeShort: string;
-  awayShort: string;
-  commenceTime: string;
-  status: EventStatus;
-  statusDetail: string;
-  score?: {
-    home: number;
-    away: number;
-  };
-  winnerSide?: "home" | "away" | "draw";
-  markets: SportsMarket[];
-  updatedAt: string;
-}
+export {
+  clampDecimalOdds,
+  type EventStatus,
+  type LegStatus,
+  type MarketKey,
+  type OddsProviderName,
+  type SportCategory,
+  type SportsEvent,
+  type SportsMarket,
+  type SportsOutcome,
+  type TicketStatus,
+};
 
 export interface SportsTicketLeg {
   legId: string;
@@ -170,6 +157,94 @@ const LEAGUE_MAPPINGS: LeagueMapping[] = [
     defaultSpreadLine: -0.5,
   },
   {
+    sport: "football",
+    oddsApiKey: "soccer_uefa_europa_league",
+    espnSport: "soccer",
+    espnLeague: "uefa.europa",
+    leagueId: "uefa.europa",
+    leagueTitle: "UEFA Europa League",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
+    sport: "football",
+    oddsApiKey: "soccer_efl_champ",
+    espnSport: "soccer",
+    espnLeague: "eng.2",
+    leagueId: "eng.2",
+    leagueTitle: "EFL Championship",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
+    sport: "football",
+    oddsApiKey: "soccer_netherlands_eredivisie",
+    espnSport: "soccer",
+    espnLeague: "ned.1",
+    leagueId: "ned.1",
+    leagueTitle: "Eredivisie",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
+    sport: "football",
+    oddsApiKey: "soccer_portugal_primeira_liga",
+    espnSport: "soccer",
+    espnLeague: "por.1",
+    leagueId: "por.1",
+    leagueTitle: "Liga Portugal",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
+    sport: "football",
+    oddsApiKey: "soccer_usa_mls",
+    espnSport: "soccer",
+    espnLeague: "usa.1",
+    leagueId: "usa.1",
+    leagueTitle: "MLS",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
+    sport: "football",
+    oddsApiKey: "soccer_saudi_pro_league",
+    espnSport: "soccer",
+    espnLeague: "ksa.1",
+    leagueId: "ksa.1",
+    leagueTitle: "Saudi Pro League",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
+    sport: "football",
+    oddsApiKey: "soccer_turkey_super_league",
+    espnSport: "soccer",
+    espnLeague: "tur.1",
+    leagueId: "tur.1",
+    leagueTitle: "Süper Lig",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
+    sport: "football",
+    oddsApiKey: "soccer_africa_cup_of_nations",
+    espnSport: "soccer",
+    espnLeague: "caf.nations",
+    leagueId: "caf.nations",
+    leagueTitle: "AFCON",
+    supportsDraw: true,
+    defaultTotalLine: 2.5,
+    defaultSpreadLine: -0.5,
+  },
+  {
     sport: "basketball",
     oddsApiKey: "basketball_nba",
     espnSport: "basketball",
@@ -179,6 +254,28 @@ const LEAGUE_MAPPINGS: LeagueMapping[] = [
     supportsDraw: false,
     defaultTotalLine: 224.5,
     defaultSpreadLine: -4.5,
+  },
+  {
+    sport: "basketball",
+    oddsApiKey: "basketball_ncaab",
+    espnSport: "basketball",
+    espnLeague: "mens-college-basketball",
+    leagueId: "ncaab",
+    leagueTitle: "NCAAB",
+    supportsDraw: false,
+    defaultTotalLine: 142.5,
+    defaultSpreadLine: -4.5,
+  },
+  {
+    sport: "basketball",
+    oddsApiKey: "basketball_wnba",
+    espnSport: "basketball",
+    espnLeague: "wnba",
+    leagueId: "wnba",
+    leagueTitle: "WNBA",
+    supportsDraw: false,
+    defaultTotalLine: 162.5,
+    defaultSpreadLine: -3.5,
   },
   {
     sport: "tennis",
@@ -224,6 +321,64 @@ const LEAGUE_MAPPINGS: LeagueMapping[] = [
     defaultTotalLine: 45.5,
     defaultSpreadLine: -3.5,
   },
+  {
+    sport: "cfb",
+    oddsApiKey: "americanfootball_ncaaf",
+    espnSport: "football",
+    espnLeague: "college-football",
+    leagueId: "ncaaf",
+    leagueTitle: "College Football (NCAAF)",
+    supportsDraw: false,
+    defaultTotalLine: 51.5,
+    defaultSpreadLine: -6.5,
+  },
+  {
+    sport: "baseball",
+    oddsApiKey: "baseball_mlb",
+    espnSport: "baseball",
+    espnLeague: "mlb",
+    leagueId: "mlb",
+    leagueTitle: "MLB",
+    supportsDraw: false,
+    defaultTotalLine: 8.5,
+    defaultSpreadLine: -1.5,
+  },
+  {
+    sport: "hockey",
+    oddsApiKey: "icehockey_nhl",
+    espnSport: "hockey",
+    espnLeague: "nhl",
+    leagueId: "nhl",
+    leagueTitle: "NHL",
+    supportsDraw: false,
+    defaultTotalLine: 6.5,
+    defaultSpreadLine: -1.5,
+  },
+  {
+    sport: "rugby",
+    oddsApiKey: "rugbyunion_international",
+    espnSport: "rugby",
+    espnLeague: "267979",
+    leagueId: "rugby.intl",
+    leagueTitle: "Rugby Union",
+    supportsDraw: false,
+    defaultTotalLine: 44.5,
+    defaultSpreadLine: -5.5,
+  },
+];
+
+const ALL_SPORTS: SportCategory[] = [
+  "football",
+  "eafc27",
+  "basketball",
+  "nba2k",
+  "tennis",
+  "mma",
+  "nfl",
+  "cfb",
+  "baseball",
+  "hockey",
+  "rugby",
 ];
 
 const DATA_DIR = path.resolve(process.cwd(), ".data");
@@ -340,11 +495,6 @@ function seededFloat(seedStr: string, salt: number): number {
   return (h % 10000) / 10000;
 }
 
-export function clampDecimalOdds(val: number): number {
-  if (!Number.isFinite(val) || val <= 1.01) return 1.05;
-  return Number(Math.min(50, Math.max(1.05, val)).toFixed(2));
-}
-
 function americanToDecimal(american: unknown): number | null {
   const num = typeof american === "string" ? Number(american.replace("+", "")) : Number(american);
   if (!Number.isFinite(num) || num === 0) return null;
@@ -366,6 +516,146 @@ function formatShortTeamName(name: string, abbr?: string): string {
 
 function formatPointDisplay(point: number): string {
   return point > 0 ? `+${point}` : `${point}`;
+}
+
+function getTotalsLabel(sport: SportCategory): string {
+  if (sport === "football" || sport === "eafc27" || sport === "hockey") return "Total Goals (O/U)";
+  if (sport === "baseball") return "Total Runs (O/U)";
+  if (sport === "basketball" || sport === "nba2k") return "Total Points (O/U)";
+  return "Total Points / Games";
+}
+
+function getSpreadsLabel(sport: SportCategory): string {
+  if (sport === "football" || sport === "eafc27") return "Asian Handicap";
+  if (sport === "baseball") return "Run Line";
+  if (sport === "hockey") return "Puck Line";
+  return "Point Spread";
+}
+
+function appendDerivedMarkets(
+  baseMarkets: SportsMarket[],
+  seedId: string,
+  homeTeam: string,
+  awayTeam: string,
+  homeShort: string,
+  awayShort: string,
+  mapping: LeagueMapping,
+): SportsMarket[] {
+  const existingKeys = new Set(baseMarkets.map((m) => m.key));
+  const out = [...baseMarkets];
+  const h2h = baseMarkets.find((m) => m.key === "h2h");
+  const homeOut = h2h?.outcomes.find((o) => o.id === "h2h:home");
+  const drawOut = h2h?.outcomes.find((o) => o.id === "h2h:draw");
+  const awayOut = h2h?.outcomes.find((o) => o.id === "h2h:away");
+
+  const pHRaw = homeOut ? 1 / homeOut.price : 0.42;
+  const pDRaw = drawOut ? 1 / drawOut.price : 0;
+  const pARaw = awayOut ? 1 / awayOut.price : 0.32;
+  const pSum = Math.max(0.01, pHRaw + pDRaw + pARaw);
+  const pH = pHRaw / pSum;
+  const pD = pDRaw / pSum;
+  const pA = pARaw / pSum;
+  const overround = 1.055;
+
+  if (mapping.supportsDraw && !existingKeys.has("double_chance")) {
+    out.push({
+      key: "double_chance",
+      label: "Double Chance",
+      outcomes: [
+        {
+          id: "dc:1x",
+          name: `${homeTeam} or Draw`,
+          label: "1X",
+          price: clampDecimalOdds(1 / (Math.min(0.96, pH + pD) * overround)),
+        },
+        {
+          id: "dc:12",
+          name: `${homeTeam} or ${awayTeam}`,
+          label: "12",
+          price: clampDecimalOdds(1 / (Math.min(0.96, pH + pA) * overround)),
+        },
+        {
+          id: "dc:x2",
+          name: `Draw or ${awayTeam}`,
+          label: "X2",
+          price: clampDecimalOdds(1 / (Math.min(0.96, pD + pA) * overround)),
+        },
+      ],
+    });
+  }
+
+  if (
+    (mapping.sport === "football" || mapping.sport === "hockey") &&
+    !existingKeys.has("btts")
+  ) {
+    const bttsSwing = (seededFloat(seedId, 11) - 0.5) * 0.24;
+    const pYes = mapping.sport === "hockey" ? 0.68 + bttsSwing * 0.4 : 0.52 + bttsSwing;
+    const clampedYes = Math.min(0.84, Math.max(0.28, pYes));
+    out.push({
+      key: "btts",
+      label: "Both Teams to Score",
+      outcomes: [
+        {
+          id: "btts:yes",
+          name: "Both Score (Yes)",
+          label: "GG",
+          price: clampDecimalOdds(1 / (clampedYes * overround)),
+        },
+        {
+          id: "btts:no",
+          name: "Both Score (No)",
+          label: "NG",
+          price: clampDecimalOdds(1 / ((1 - clampedYes) * overround)),
+        },
+      ],
+    });
+  }
+
+  if (mapping.supportsDraw && !existingKeys.has("draw_no_bet")) {
+    const dnbSum = Math.max(0.05, pH + pA);
+    out.push({
+      key: "draw_no_bet",
+      label: "Draw No Bet",
+      outcomes: [
+        {
+          id: "dnb:home",
+          name: `${homeTeam} (DNB)`,
+          label: homeShort,
+          price: clampDecimalOdds(1 / ((pH / dnbSum) * 1.05)),
+        },
+        {
+          id: "dnb:away",
+          name: `${awayTeam} (DNB)`,
+          label: awayShort,
+          price: clampDecimalOdds(1 / ((pA / dnbSum) * 1.05)),
+        },
+      ],
+    });
+  }
+
+  if (!existingKeys.has("odd_even")) {
+    const oeSwing = (seededFloat(seedId, 17) - 0.5) * 0.1;
+    out.push({
+      key: "odd_even",
+      label: "Total Odd / Even",
+      outcomes: [
+        {
+          id: "oe:odd",
+          name: "Odd Total",
+          label: "Odd",
+          price: clampDecimalOdds(1.91 + oeSwing),
+        },
+        {
+          id: "oe:even",
+          name: "Even Total",
+          label: "Even",
+          price: clampDecimalOdds(1.89 - oeSwing),
+        },
+      ],
+    });
+  }
+
+  return out;
 }
 
 function buildSyntheticMarkets(
@@ -434,7 +724,7 @@ function buildSyntheticMarkets(
   const awaySpread = Number((-homeSpread).toFixed(1));
   const spreadSwing = (seededFloat(seedId, 4) - 0.5) * 0.16;
 
-  return [
+  const base: SportsMarket[] = [
     {
       key: "h2h",
       label: mapping.supportsDraw ? "1X2 Full Time" : "Match Winner",
@@ -442,7 +732,7 @@ function buildSyntheticMarkets(
     },
     {
       key: "totals",
-      label: mapping.sport === "football" ? "Total Goals (O/U)" : "Total Points / Games",
+      label: getTotalsLabel(mapping.sport),
       outcomes: [
         {
           id: `totals:over:${totalLine}`,
@@ -462,7 +752,7 @@ function buildSyntheticMarkets(
     },
     {
       key: "spreads",
-      label: mapping.sport === "football" ? "Asian Handicap" : "Point Spread",
+      label: getSpreadsLabel(mapping.sport),
       outcomes: [
         {
           id: `spreads:home:${homeSpread}`,
@@ -481,6 +771,8 @@ function buildSyntheticMarkets(
       ],
     },
   ];
+
+  return appendDerivedMarkets(base, seedId, homeTeam, awayTeam, homeShort, awayShort, mapping);
 }
 
 function dateYyyymmdd(offsetDays = 0): string {
@@ -669,7 +961,7 @@ async function fetchEspnLeagueEvents(mapping: LeagueMapping): Promise<SportsEven
     for (const offset of [0, 1, 2, 4, 5, 6]) {
       urls.push(`${baseUrl}?dates=${dateYyyymmdd(offset)}`);
     }
-  } else if (mapping.sport === "basketball") {
+  } else if (mapping.sport === "basketball" || mapping.sport === "baseball" || mapping.sport === "hockey") {
     for (const offset of [0, 1, 2]) {
       urls.push(`${baseUrl}?dates=${dateYyyymmdd(offset)}`);
     }
@@ -844,7 +1136,7 @@ function normalizeOddsApiMarkets(
 
         marketMap.set("totals", {
           key: "totals",
-          label: mapping.sport === "football" ? "Total Goals (O/U)" : "Total Points / Games",
+          label: getTotalsLabel(mapping.sport),
           outcomes: [
             {
               id: `totals:over:${pt}`,
@@ -871,7 +1163,7 @@ function normalizeOddsApiMarkets(
 
         marketMap.set("spreads", {
           key: "spreads",
-          label: mapping.sport === "football" ? "Asian Handicap" : "Point Spread",
+          label: getSpreadsLabel(mapping.sport),
           outcomes: [
             {
               id: `spreads:home:${homePt}`,
@@ -904,7 +1196,15 @@ function normalizeOddsApiMarkets(
     );
   }
 
-  return Array.from(marketMap.values());
+  return appendDerivedMarkets(
+    Array.from(marketMap.values()),
+    `oddsapi_${rawEvent?.id}`,
+    rawEvent.home_team,
+    rawEvent.away_team,
+    homeShort,
+    awayShort,
+    mapping,
+  );
 }
 
 async function fetchOddsApiLeagueEvents(mapping: LeagueMapping): Promise<SportsEvent[]> {
@@ -1061,6 +1361,16 @@ export async function fetchSportEvents(
   sport: SportCategory,
   forceRefresh = false,
 ): Promise<SportsEvent[]> {
+  // Always compute virtual eSports live so clocks & in-play odds tick accurately
+  if (sport === "eafc27" || sport === "nba2k") {
+    const virtualEvents = getVirtualSportEvents(sport);
+    sportEventsCache.set(sport, {
+      expiresAt: Date.now() + 5_000,
+      data: virtualEvents,
+    });
+    return virtualEvents;
+  }
+
   const cached = sportEventsCache.get(sport);
   if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
     return cached.data;
@@ -1126,9 +1436,8 @@ export async function getSportsbookEvents(options: {
   providerMode: "the_odds_api_with_espn_live" | "espn_public_live";
   counts: Record<SportCategory, number>;
 }> {
-  const allSports: SportCategory[] = ["football", "basketball", "tennis", "mma", "nfl"];
   const targetSports =
-    options.sport && options.sport !== "all" ? [options.sport] : allSports;
+    options.sport && options.sport !== "all" ? [options.sport] : ALL_SPORTS;
 
   const groups = await Promise.all(
     targetSports.map((s) => fetchSportEvents(s, Boolean(options.forceRefresh))),
@@ -1157,12 +1466,23 @@ export async function getSportsbookEvents(options: {
 
   const counts: Record<SportCategory, number> = {
     football: 0,
+    eafc27: 0,
     basketball: 0,
+    nba2k: 0,
     tennis: 0,
     mma: 0,
     nfl: 0,
+    cfb: 0,
+    baseball: 0,
+    hockey: 0,
+    rugby: 0,
   };
-  for (const s of allSports) {
+  for (const s of ALL_SPORTS) {
+    if (s === "eafc27" || s === "nba2k") {
+      const list = getVirtualSportEvents(s);
+      counts[s] = list.filter((e) => e.status === "live" || e.status === "upcoming").length;
+      continue;
+    }
     const cached = sportEventsCache.get(s)?.data;
     if (cached) {
       counts[s] = cached.filter((e) => e.status === "live" || e.status === "upcoming").length;
@@ -1182,6 +1502,10 @@ export async function getSportsbookEvents(options: {
 }
 
 export async function getSportsbookEventById(eventId: string): Promise<SportsEvent | null> {
+  if (isVirtualEventId(eventId)) {
+    return getVirtualEventById(eventId);
+  }
+
   const archive = loadArchivedEvents();
   const cached = archive[eventId];
   if (cached) {
@@ -1194,8 +1518,7 @@ export async function getSportsbookEventById(eventId: string): Promise<SportsEve
     return cached;
   }
 
-  const allSports: SportCategory[] = ["football", "basketball", "tennis", "mma", "nfl"];
-  const allGroups = await Promise.all(allSports.map((s) => fetchSportEvents(s)));
+  const allGroups = await Promise.all(ALL_SPORTS.map((s) => fetchSportEvents(s)));
   const found = allGroups.flat().find((e) => e.id === eventId);
   return found ?? null;
 }
@@ -1457,9 +1780,71 @@ export function gradeLegAgainstEvent(
     }
   }
 
+  if (leg.marketKey === "double_chance") {
+    if (!winnerSide) {
+      return { status: "open", scoreSnapshot: score, detail: event.statusDetail };
+    }
+    const sel = leg.outcomeId;
+    if (sel === "dc:1x") {
+      return {
+        status: winnerSide === "home" || winnerSide === "draw" ? "won" : "lost",
+        scoreSnapshot: score,
+        detail: event.statusDetail,
+      };
+    }
+    if (sel === "dc:12") {
+      return {
+        status: winnerSide === "home" || winnerSide === "away" ? "won" : "lost",
+        scoreSnapshot: score,
+        detail: event.statusDetail,
+      };
+    }
+    if (sel === "dc:x2") {
+      return {
+        status: winnerSide === "away" || winnerSide === "draw" ? "won" : "lost",
+        scoreSnapshot: score,
+        detail: event.statusDetail,
+      };
+    }
+  }
+
+  if (leg.marketKey === "draw_no_bet") {
+    if (!winnerSide) {
+      return { status: "open", scoreSnapshot: score, detail: event.statusDetail };
+    }
+    if (winnerSide === "draw") {
+      return { status: "void", scoreSnapshot: score, detail: `${event.statusDetail} · DNB Refund` };
+    }
+    const pickedHome = leg.outcomeId === "dnb:home";
+    const won = pickedHome ? winnerSide === "home" : winnerSide === "away";
+    return { status: won ? "won" : "lost", scoreSnapshot: score, detail: event.statusDetail };
+  }
+
   if (!score) {
-    // If a sport like MMA/Tennis ended with winner only and no numeric total/spread score, void totals/spreads cleanly
+    // If a sport like MMA/Tennis ended with winner only and no numeric total/spread score, void totals/spreads/derived markets cleanly
     return { status: "void", detail: `${event.statusDetail} · Void` };
+  }
+
+  if (leg.marketKey === "btts") {
+    const bothScored = score.home > 0 && score.away > 0;
+    const pickedYes = leg.outcomeId === "btts:yes";
+    const won = pickedYes ? bothScored : !bothScored;
+    return {
+      status: won ? "won" : "lost",
+      scoreSnapshot: score,
+      detail: event.statusDetail,
+    };
+  }
+
+  if (leg.marketKey === "odd_even") {
+    const total = score.home + score.away;
+    const isOdd = Math.abs(Math.round(total)) % 2 === 1;
+    const pickedOdd = leg.outcomeId === "oe:odd";
+    return {
+      status: pickedOdd === isOdd ? "won" : "lost",
+      scoreSnapshot: score,
+      detail: event.statusDetail,
+    };
   }
 
   if (leg.marketKey === "totals") {
@@ -1531,7 +1916,9 @@ export async function runAutoSettlementPass(forceRefresh = false): Promise<numbe
 
         const nextLegs = ticket.legs.map((leg) => {
           if (leg.status !== "open") return leg;
-          const ev = freshById.get(leg.eventId) ?? archive[leg.eventId];
+          const ev = isVirtualEventId(leg.eventId)
+            ? getVirtualEventById(leg.eventId)
+            : (freshById.get(leg.eventId) ?? archive[leg.eventId]);
           if (!ev) return leg;
 
           const graded = gradeLegAgainstEvent(leg, ev);

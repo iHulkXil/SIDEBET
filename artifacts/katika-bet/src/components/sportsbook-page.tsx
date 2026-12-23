@@ -22,12 +22,18 @@ import { SportsbookBetslip } from '@/components/sportsbook-betslip';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
 
-const SPORT_TABS: Array<{ id: SportCategory; label: string }> = [
+const SPORT_TABS: Array<{ id: SportCategory; label: string; isVirtual?: boolean }> = [
   { id: 'football', label: 'Football' },
+  { id: 'eafc27', label: 'EA FC 27', isVirtual: true },
   { id: 'basketball', label: 'Basketball' },
+  { id: 'nba2k', label: 'NBA 2K', isVirtual: true },
   { id: 'tennis', label: 'Tennis' },
   { id: 'mma', label: 'MMA / UFC' },
   { id: 'nfl', label: 'NFL' },
+  { id: 'cfb', label: 'NCAAF' },
+  { id: 'baseball', label: 'MLB' },
+  { id: 'hockey', label: 'NHL' },
+  { id: 'rugby', label: 'Rugby' },
 ];
 
 const STATUS_FILTERS: Array<{ id: 'all' | 'live' | 'upcoming'; label: string }> = [
@@ -36,11 +42,42 @@ const STATUS_FILTERS: Array<{ id: 'all' | 'live' | 'upcoming'; label: string }> 
   { id: 'upcoming', label: 'Upcoming' },
 ];
 
-const MARKET_COLUMNS: Array<{ key: MarketKey; label: string }> = [
-  { key: 'h2h', label: '1X2 / Winner' },
-  { key: 'totals', label: 'Over / Under' },
-  { key: 'spreads', label: 'Handicap' },
-];
+function getMarketColumnsForSport(sport: SportCategory): Array<{ key: MarketKey; label: string }> {
+  if (sport === 'football' || sport === 'eafc27') {
+    return [
+      { key: 'h2h', label: '1X2' },
+      { key: 'double_chance', label: 'Double Chance' },
+      { key: 'btts', label: 'BTTS' },
+      { key: 'totals', label: 'O / U' },
+      { key: 'spreads', label: 'Handicap' },
+      { key: 'draw_no_bet', label: 'DNB' },
+      { key: 'odd_even', label: 'Odd / Even' },
+    ];
+  }
+  if (sport === 'hockey') {
+    return [
+      { key: 'h2h', label: 'Winner' },
+      { key: 'totals', label: 'O / U' },
+      { key: 'spreads', label: 'Puck Line' },
+      { key: 'btts', label: 'BTTS' },
+      { key: 'odd_even', label: 'Odd / Even' },
+    ];
+  }
+  if (sport === 'baseball') {
+    return [
+      { key: 'h2h', label: 'Winner' },
+      { key: 'totals', label: 'O / U' },
+      { key: 'spreads', label: 'Run Line' },
+      { key: 'odd_even', label: 'Odd / Even' },
+    ];
+  }
+  return [
+    { key: 'h2h', label: 'Winner' },
+    { key: 'totals', label: 'O / U' },
+    { key: 'spreads', label: 'Spread' },
+    { key: 'odd_even', label: 'Odd / Even' },
+  ];
+}
 
 function formatKickoff(iso: string): string {
   const date = new Date(iso);
@@ -157,11 +194,25 @@ export function SportsbookPage() {
   const [events, setEvents] = useState<SportsEvent[]>([]);
   const [counts, setCounts] = useState<Record<SportCategory, number>>({
     football: 0,
+    eafc27: 0,
     basketball: 0,
+    nba2k: 0,
     tennis: 0,
     mma: 0,
     nfl: 0,
+    cfb: 0,
+    baseball: 0,
+    hockey: 0,
+    rugby: 0,
   });
+  const marketColumns = useMemo(() => getMarketColumnsForSport(sport), [sport]);
+  const isVirtualSport = sport === 'eafc27' || sport === 'nba2k';
+
+  useEffect(() => {
+    if (!marketColumns.some((c) => c.key === activeMarket)) {
+      setActiveMarket('h2h');
+    }
+  }, [marketColumns, activeMarket]);
   const [providerMode, setProviderMode] = useState<string>('espn_public_live');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -211,15 +262,16 @@ export function SportsbookPage() {
     return () => clearTimeout(timer);
   }, [loadEvents, searchQuery]);
 
-  // Silent 30s live scoreboard refresh
+  // Silent live scoreboard refresh (10s for fast EA FC 27 / NBA 2K, 30s for real sports)
   useEffect(() => {
+    const intervalMs = isVirtualSport ? 10_000 : 30_000;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void loadEvents(false, true);
       }
-    }, 30_000);
+    }, intervalMs);
     return () => clearInterval(interval);
-  }, [loadEvents]);
+  }, [loadEvents, isVirtualSport]);
 
   const groupedByLeague = useMemo(() => {
     const map = new Map<string, SportsEvent[]>();
@@ -266,7 +318,7 @@ export function SportsbookPage() {
                 Sportsbook
               </h1>
               <p className="text-xs text-slate-400">
-                Real live odds &amp; scores · Singles &amp; Multi Accumulators · Auto-settled
+                Live odds across Football, EA FC 27, Basketball, NBA 2K, Tennis, UFC, NFL, MLB &amp; NHL · Auto-settled
                 {providerMode === 'the_odds_api_with_espn_live' ? ' · Bookmaker Feed' : ' · Live Feed'}
               </p>
             </div>
@@ -333,6 +385,15 @@ export function SportsbookPage() {
                   }`}
                 >
                   <span>{tab.label}</span>
+                  {tab.isVirtual && (
+                    <span
+                      className={`text-[9px] font-mono font-bold uppercase tracking-wide ${
+                        active ? 'text-black/70' : 'text-amber-300/90'
+                      }`}
+                    >
+                      SIM
+                    </span>
+                  )}
                   {count > 0 && (
                     <span
                       className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums ${
@@ -381,9 +442,9 @@ export function SportsbookPage() {
                 />
               </div>
 
-              <div className="flex items-center gap-1 rounded-xl bg-[#070B0E] p-1 border border-white/[0.06] overflow-x-auto">
+              <div className="flex items-center gap-1 rounded-xl bg-[#070B0E] p-1 border border-white/[0.06] overflow-x-auto no-scrollbar">
                 <SlidersHorizontal size={12} className="ml-1.5 mr-1 text-slate-500 shrink-0" />
-                {MARKET_COLUMNS.map((mc) => (
+                {marketColumns.map((mc) => (
                   <button
                     key={mc.key}
                     type="button"
@@ -413,7 +474,7 @@ export function SportsbookPage() {
             <div className="rounded-3xl border border-dashed border-white/10 bg-[#0D1217]/60 py-14 px-4 text-center space-y-3">
               <p className="text-sm font-bold text-white">No matching fixtures right now</p>
               <p className="text-xs text-slate-400">
-                Try switching to All Fixtures, clearing your search, or checking Football / Basketball tabs.
+                Try switching to All Fixtures, clearing your search, or checking EA FC 27, NBA 2K, MLB, NHL, or Football.
               </p>
               <button
                 type="button"
@@ -435,6 +496,12 @@ export function SportsbookPage() {
                     ? group.hasThreeWay
                       ? ['1', 'X', '2']
                       : ['1', '2']
+                    : activeMarket === 'double_chance'
+                    ? ['1X', '12', 'X2']
+                    : activeMarket === 'btts'
+                    ? ['GG', 'NG']
+                    : activeMarket === 'odd_even'
+                    ? ['Odd', 'Even']
                     : activeMarket === 'totals'
                     ? ['Over', 'Under']
                     : ['Home', 'Away'];
@@ -459,6 +526,11 @@ export function SportsbookPage() {
                         <span className="truncate text-xs font-extrabold uppercase tracking-wide text-white">
                           {group.leagueTitle}
                         </span>
+                        {group.fixtures[0]?.provider === 'virtual_esports' && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-300 shrink-0">
+                            Virtual eSports
+                          </span>
+                        )}
                         <span className="font-mono text-[10px] text-slate-400 tabular-nums">
                           {group.fixtures.length}
                         </span>

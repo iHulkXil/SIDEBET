@@ -225,26 +225,35 @@ export class Game {
     );
 
     // Procedural PMREM studio/stadium environment reflections (works cleanly on both GPU & SwiftShader)
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envScene = new RoomEnvironment();
-    this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
-    this.scene.environment = this.envRenderTarget.texture;
-    envScene.dispose();
-    pmrem.dispose();
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new RoomEnvironment();
+      this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
+      this.scene.environment = this.envRenderTarget.texture;
+      envScene.dispose();
+      pmrem.dispose();
+    } catch {
+      this.scene.environment = null;
+    }
 
     // Selective GPU post-processing: crisp floodlight, LED board & holographic reticle bloom
     if (!this.isSoftwareGl) {
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      this.composer.setSize(width, height);
+      try {
+        this.composer = new EffectComposer(this.renderer);
+        this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.composer.setSize(width, height);
 
-      const renderPass = new RenderPass(this.scene, this.camera);
-      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.36, 0.88);
-      const outputPass = new OutputPass();
+        const renderPass = new RenderPass(this.scene, this.camera);
+        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.38, 0.32, 0.9);
+        const outputPass = new OutputPass();
 
-      this.composer.addPass(renderPass);
-      this.composer.addPass(this.bloomPass);
-      this.composer.addPass(outputPass);
+        this.composer.addPass(renderPass);
+        this.composer.addPass(this.bloomPass);
+        this.composer.addPass(outputPass);
+      } catch {
+        this.composer = null;
+        this.bloomPass = null;
+      }
     }
 
     this.renderer.domElement.style.display = 'block';
@@ -1093,14 +1102,34 @@ export class Game {
     this.onMatchFinish?.(this.getSnapshot());
   }
 
+  private afterDraw(cb: () => void): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (gl && typeof gl.fenceSync === 'function') {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (this.disposed) {
+          if (sync) gl.deleteSync(sync);
+          return;
+        }
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          this.swTimeoutId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          this.swTimeoutId = window.setTimeout(cb, 80);
+        }
+      };
+      this.swTimeoutId = window.setTimeout(poll, 5);
+    } else {
+      this.swTimeoutId = window.setTimeout(cb, 80);
+    }
+  }
+
   private scheduleNextFrame(): void {
     if (this.disposed) return;
     if (this.isSoftwareGl) {
-      // Yield cleanly after each software-WebGL paint so UI/touch remains responsive
-      this.rafId = requestAnimationFrame(() => {
-        if (this.disposed) return;
-        this.swTimeoutId = window.setTimeout(this.animate, 0);
-      });
+      this.afterDraw(this.animate);
     } else {
       this.rafId = requestAnimationFrame(this.animate);
     }
@@ -1126,7 +1155,12 @@ export class Game {
     this.updateScene(simDt, rawDt);
 
     if (this.composer && !this.isSoftwareGl) {
-      this.composer.render();
+      try {
+        this.composer.render();
+      } catch {
+        this.composer = null;
+        this.renderer.render(this.scene, this.camera);
+      }
     } else {
       this.renderer.render(this.scene, this.camera);
     }

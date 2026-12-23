@@ -77,7 +77,17 @@ export class Player {
     void this.loadRig(profile, team);
   }
 
+  private activeProfileKey = '';
+
   async loadRig(profile: CharacterProfile, team: TeamConfig): Promise<void> {
+    const profileKey = `${profile.id}:${profile.source.type === 'gltf' ? `${profile.source.url}:${profile.source.forwardOffset ?? ''}` : profile.source.type}`;
+    if (this.activeProfileKey === profileKey && (this.rig || this.rigLoadToken > 0)) {
+      this.profile = profile;
+      this.team = team;
+      this.rig?.setKitColors(team.primaryColor, team.secondaryColor, team.socksColor, profile.gloveColor);
+      return;
+    }
+    this.activeProfileKey = profileKey;
     const token = ++this.rigLoadToken;
     this.profile = profile;
     this.team = team;

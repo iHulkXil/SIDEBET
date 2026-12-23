@@ -3,19 +3,22 @@ import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
+  Box,
+  Check,
   Loader2,
   Play,
   RotateCcw,
   Shield,
-  Sliders,
   Sparkles,
   Swords,
   Trophy,
+  Upload,
   Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
+import { PenaltyGlbPreview } from '@/components/penalty-glb-preview';
 import { WalletAuthButton } from '@/components/wallet-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useUserWalletBalance } from '@/lib/balance';
@@ -27,11 +30,8 @@ import { DEFAULT_ASSET_MANIFEST } from '@/games/penalty/assets/AssetManifest';
 import { Game } from '@/games/penalty/game/Game';
 import type {
   CharacterProfile,
-  Local2PControlStyle,
   MatchStateSnapshot,
-  PenaltyGameMode,
   ShootoutMatchConfig,
-  SoundEffectKey,
 } from '@/games/penalty/types';
 
 type CryptoType = 'SOL' | 'ETH' | 'BTC' | 'USDT';
@@ -66,45 +66,40 @@ export function PenaltyShootoutPage() {
   const assetManager = useMemo(() => new AssetManager(DEFAULT_ASSET_MANIFEST), []);
   const activeManifest = useMemo(() => assetManager.getManifest(), [assetManager, manifestVersion]);
 
-  const strikers = useMemo(
-    () => activeManifest.characters.filter((c) => c.role === 'striker' || c.role === 'both'),
+  // Available selectable GLB models (all 'both' role; GK rigs are auto-assigned silently)
+  const glbModels = useMemo(
+    () => activeManifest.characters.filter((c) => c.role === 'both' && c.source.type === 'gltf'),
     [activeManifest.characters],
   );
-  const keepers = useMemo(
-    () => activeManifest.characters.filter((c) => c.role === 'goalkeeper' || c.role === 'both'),
+  const autoKeepers = useMemo(
+    () => activeManifest.characters.filter((c) => c.role === 'goalkeeper'),
     [activeManifest.characters],
   );
 
-  // Match setup state (defaults to Floodlight Night Champions League Broadcast)
-  const [mode, setMode] = useState<PenaltyGameMode>('shootout-ai');
-  const [local2pStyle, setLocal2pStyle] = useState<Local2PControlStyle>('pass-and-play');
-  const [difficulty, setDifficulty] = useState<number>(55);
+  // Match setup state: ONLY Team, vs AI (Free) / PvP (Real), and GLB model selection are user-facing
+  const mode = 'shootout-ai' as const;
+  const local2pStyle = 'pass-and-play' as const;
+  const difficulty = 55;
+  const stadiumId = activeManifest.stadiums[0]?.id ?? 'floodlight-night';
+  const ballId = activeManifest.balls[0]?.id ?? 'classic-toon';
+
   const [homeTeamCode, setHomeTeamCode] = useState<string>('ng');
   const [awayTeamCode, setAwayTeamCode] = useState<string>('br');
-  const [homeStrikerId, setHomeStrikerId] = useState<string>(strikers[0]?.id ?? 'striker-ace');
-  const [homeKeeperId, setHomeKeeperId] = useState<string>(keepers[0]?.id ?? 'keeper-wall');
-  const [awayStrikerId, setAwayStrikerId] = useState<string>(
-    strikers[1]?.id ?? strikers[0]?.id ?? 'striker-acrobat',
-  );
-  const [awayKeeperId, setAwayKeeperId] = useState<string>(
-    keepers[1]?.id ?? keepers[0]?.id ?? 'keeper-cat',
-  );
-  const [stadiumId, setStadiumId] = useState<string>(
-    activeManifest.stadiums[0]?.id ?? 'floodlight-night',
-  );
-  const [ballId, setBallId] = useState<string>(activeManifest.balls[0]?.id ?? 'classic-toon');
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-
-  // Custom Assets Studio state
-  const [showAssetStudio, setShowAssetStudio] = useState<boolean>(false);
-  const [customCharRole, setCustomCharRole] = useState<'striker' | 'goalkeeper' | 'both'>('both');
-  const [customAssetType, setCustomAssetType] = useState<'gltf' | 'spritesheet'>('gltf');
+  const [selectedGlbId, setSelectedGlbId] = useState<string>(glbModels[0]?.id ?? 'striker-ace');
+  const [flipCustomFacing, setFlipCustomFacing] = useState<boolean>(false);
   const [customModelUrl, setCustomModelUrl] = useState<string>('');
-  const [customSpriteCols, setCustomSpriteCols] = useState<number>(4);
-  const [customSpriteRows, setCustomSpriteRows] = useState<number>(4);
-  const [customSpriteFps, setCustomSpriteFps] = useState<number>(10);
-  const [customSfxKey, setCustomSfxKey] = useState<SoundEffectKey>('goal');
-  const [customSfxUrl, setCustomSfxUrl] = useState<string>('');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const customObjectUrlRef = useRef<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Automatically assign striker & goalkeeper rigs under the hood
+  const homeStrikerId = selectedGlbId;
+  const awayStrikerId = useMemo(() => {
+    const alt = glbModels.find((m) => m.id !== selectedGlbId);
+    return alt?.id ?? selectedGlbId;
+  }, [glbModels, selectedGlbId]);
+  const homeKeeperId = autoKeepers[0]?.id ?? 'keeper-wall';
+  const awayKeeperId = autoKeepers[1]?.id ?? autoKeepers[0]?.id ?? 'keeper-cat';
 
   // SIDEBET PvP wager state (server-synced USD balance ledger)
   const [wagerMode, setWagerMode] = useState<'practice' | 'pvp'>('practice');
@@ -149,12 +144,20 @@ export function PenaltyShootoutPage() {
     }
     return () => {
       active = false;
+      if (customObjectUrlRef.current) {
+        URL.revokeObjectURL(customObjectUrlRef.current);
+        customObjectUrlRef.current = null;
+      }
       assetManager.dispose();
     };
   }, [assetManager, authenticated, refreshBalance]);
 
   const homeTeam = useMemo(() => assetManager.getTeam(homeTeamCode), [assetManager, homeTeamCode]);
   const awayTeam = useMemo(() => assetManager.getTeam(awayTeamCode), [assetManager, awayTeamCode]);
+  const selectedGlbProfile = useMemo(
+    () => glbModels.find((m) => m.id === selectedGlbId) ?? glbModels[0] ?? assetManager.getCharacter(selectedGlbId),
+    [assetManager, glbModels, selectedGlbId],
+  );
 
   const lockServerPvpStake = useCallback(
     async (matchKey: string): Promise<{ ok: boolean; matchKey: string; error?: string }> => {
@@ -208,7 +211,7 @@ export function PenaltyShootoutPage() {
     async (finalSnap: MatchStateSnapshot) => {
       if (matchSettledRef.current) return;
       matchSettledRef.current = true;
-      if (wagerMode !== 'pvp' || mode !== 'shootout-ai') return;
+      if (wagerMode !== 'pvp') return;
 
       const userWon = finalSnap.winnerTeamIndex === 0;
       let payout = userWon ? prizeUsd : 0;
@@ -290,7 +293,6 @@ export function PenaltyShootoutPage() {
       awayTeam.name,
       cryptoAmount,
       getAccessToken,
-      mode,
       prizeUsd,
       refreshBalance,
       safeStakeUsd,
@@ -302,9 +304,29 @@ export function PenaltyShootoutPage() {
     ],
   );
 
-  // Mount / tear down Three.js Broadcast Game engine whenever arena starts
+  const settleRef = useRef(settleMatchIfStaked);
+  settleRef.current = settleMatchIfStaked;
+
+  // Mount / tear down Three.js Broadcast Game engine only when arena starts or config changes
   useEffect(() => {
     if (!inArena || !stageRef.current) return;
+
+    // Apply optional facing flip non-destructively via a derived profile clone
+    let effectiveHomeStrikerId = homeStrikerId;
+    const activeChar = assetManager.getCharacter(homeStrikerId);
+    if (flipCustomFacing && activeChar.source.type === 'gltf') {
+      const flippedId = `${activeChar.id}__flip`;
+      const baseOffset = activeChar.source.forwardOffset ?? 0;
+      assetManager.upsertCharacter({
+        ...activeChar,
+        id: flippedId,
+        source: {
+          ...activeChar.source,
+          forwardOffset: baseOffset + Math.PI,
+        },
+      });
+      effectiveHomeStrikerId = flippedId;
+    }
 
     const config: ShootoutMatchConfig = {
       mode,
@@ -312,7 +334,7 @@ export function PenaltyShootoutPage() {
       difficulty,
       homeTeamCode,
       awayTeamCode,
-      homeStrikerId,
+      homeStrikerId: effectiveHomeStrikerId,
       homeKeeperId,
       awayStrikerId,
       awayKeeperId,
@@ -328,7 +350,7 @@ export function PenaltyShootoutPage() {
       onStateChange: (next) => setSnapshot(next),
       onMatchFinish: (finalSnap) => {
         setSnapshot(finalSnap);
-        void settleMatchIfStaked(finalSnap);
+        void settleRef.current(finalSnap);
       },
     });
 
@@ -354,8 +376,8 @@ export function PenaltyShootoutPage() {
     awayKeeperId,
     stadiumId,
     ballId,
+    flipCustomFacing,
     soundEnabled,
-    settleMatchIfStaked,
   ]);
 
   const handleToggleSound = () => {
@@ -364,81 +386,72 @@ export function PenaltyShootoutPage() {
     gameRef.current?.setSoundEnabled(next);
   };
 
-  const handleApplyCustomCharacter = () => {
-    const url = customModelUrl.trim();
-    if (!url) {
-      toast({
-        title: 'Enter an asset URL',
-        description: 'Paste a .glb or sprite-sheet image URL.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    const id = `custom-${customAssetType}`;
+  const registerCustomGlb = (url: string, displayName: string, tagline: string) => {
+    const id = 'custom-user-glb';
     const customProfile: CharacterProfile = {
       id,
-      name: customAssetType === 'gltf' ? 'Custom 3D Character' : 'Custom Sprite Rig',
-      role: customCharRole,
-      tagline:
-        customAssetType === 'gltf'
-          ? 'Custom GLB Model'
-          : `Sprite Sheet (${customSpriteCols}x${customSpriteRows})`,
+      name: displayName,
+      role: 'both',
+      tagline,
       hairColor: '#1F1B18',
       bootsColor: '#22C55E',
       gloveColor: '#FACC15',
       celebrationAnim: 'Spin',
-      source:
-        customAssetType === 'gltf'
-          ? { type: 'gltf', url, scale: 1 }
-          : {
-              type: 'spritesheet',
-              url,
-              cols: Math.max(1, customSpriteCols),
-              rows: Math.max(1, customSpriteRows),
-              fps: Math.max(1, customSpriteFps),
-            },
+      source: {
+        type: 'gltf',
+        url,
+        scale: 1,
+        forwardOffset: 0,
+        retargetFromMixamo: true,
+      },
     };
     assetManager.upsertCharacter(customProfile);
     setManifestVersion((v) => v + 1);
-    if (customCharRole === 'striker' || customCharRole === 'both') {
-      setHomeStrikerId(id);
-    }
-    if (customCharRole === 'goalkeeper' || customCharRole === 'both') {
-      setAwayKeeperId(id);
-      setHomeKeeperId(id);
-    }
+    setSelectedGlbId(id);
+    setFlipCustomFacing(false);
     toast({
-      title: 'Custom Character Registered',
-      description: `${customProfile.name} is ready for kickoff.`,
+      title: 'Custom GLB Loaded',
+      description: `${displayName} is ready in the 3D preview.`,
     });
   };
 
-  const handleApplyCustomSfx = () => {
-    const url = customSfxUrl.trim();
-    assetManager.updateManifest({
-      audioUrls: { [customSfxKey]: url || undefined },
-    });
-    setManifestVersion((v) => v + 1);
-    assetManager.soundEnabled = soundEnabled;
-    assetManager.playSound(customSfxKey);
-    toast({
-      title: url
-        ? `Custom ${customSfxKey.toUpperCase()} SFX Applied`
-        : `Reset ${customSfxKey.toUpperCase()} SFX`,
-      description: url ? 'Loaded into AssetManager audio bank.' : 'Restored broadcast stadium synth.',
-    });
-  };
-
-  const handleStartMatch = async () => {
-    if (lockingStake) return;
-    if (wagerMode === 'pvp' && mode !== 'shootout-ai') {
+  const handleApplyCustomGlbUrl = () => {
+    const url = customModelUrl.trim();
+    if (!url || (!url.startsWith('https://') && !url.startsWith('http://') && !url.startsWith('/'))) {
       toast({
-        title: 'PvP Stakes Require Shootout vs AI',
-        description: 'Switch Mode to Shootout vs AI to stake balance, or choose Free Practice.',
+        title: 'Enter a valid GLB URL',
+        description: 'Use an https:// URL or local /models/*.glb path.',
         variant: 'destructive',
       });
       return;
     }
+    const rawName = url.split('/').pop()?.replace(/\.(glb|gltf).*$/i, '') || 'Custom GLB';
+    registerCustomGlb(url, rawName.slice(0, 24), 'Custom GLB URL · Auto-Normalized');
+  };
+
+  const handleUploadCustomGlbFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!/\.(glb|gltf)$/i.test(file.name)) {
+      toast({
+        title: 'Unsupported file',
+        description: 'Please select a .glb or .gltf 3D character file.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    if (customObjectUrlRef.current) {
+      URL.revokeObjectURL(customObjectUrlRef.current);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    customObjectUrlRef.current = objectUrl;
+    const cleanName = file.name.replace(/\.(glb|gltf)$/i, '').slice(0, 24) || 'Uploaded GLB';
+    registerCustomGlb(objectUrl, cleanName, 'Local GLB Upload · Auto-Normalized');
+    e.target.value = '';
+  };
+
+  const handleStartMatch = async () => {
+    if (lockingStake) return;
 
     const nextKey = `penalty-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -596,88 +609,23 @@ export function PenaltyShootoutPage() {
         </div>
       </div>
 
-      {/* PRE-MATCH SETUP SCREEN */}
+      {/* PRE-MATCH SETUP SCREEN: Team + vs AI (Free) / PvP (Real) + GLB Customization ONLY */}
       {!inArena ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Mode, Teams, Characters, Stadium */}
+          {/* Left: Teams & Custom 3D GLB Selector with Live Animated Preview */}
           <div className="lg:col-span-8 space-y-5 rounded-3xl border border-white/[0.08] bg-[#0B1018] p-5 lg:p-6 shadow-2xl">
-            {/* Mode Selection */}
-            <div className="space-y-2.5">
+            {/* Team Selection */}
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-white">1. Choose Match Mode</h2>
-                <span className="text-[11px] font-mono text-slate-400">
-                  {assetsReady ? 'Broadcast 3D Ready' : 'Loading 3D Athletes...'}
+                <h2 className="text-sm font-bold text-white">1. Select Teams</h2>
+                <span className="text-[11px] font-mono text-[#4ADE80]">
+                  {assetsReady ? '3D Arena Ready' : 'Loading 3D Models...'}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {[
-                  { id: 'shootout-ai', label: 'Shootout vs AI', desc: '5 kicks + Sudden Death' },
-                  { id: 'local-2p', label: 'Local 2-Player', desc: 'P1 vs P2 on 1 device' },
-                  { id: 'arcade-shoot', label: 'Arcade Striker', desc: 'Levels 1–100 shooting' },
-                  { id: 'arcade-save', label: 'Arcade Keeper', desc: 'Levels 1–100 diving' },
-                ].map((m) => {
-                  const active = mode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setMode(m.id as PenaltyGameMode);
-                        if (m.id !== 'shootout-ai') setWagerMode('practice');
-                      }}
-                      className={`rounded-2xl border p-3 text-left transition-all ${
-                        active
-                          ? 'border-[#22C55E] bg-[#101C15] shadow-[0_0_18px_rgba(34,197,94,0.16)]'
-                          : 'border-white/[0.08] bg-[#070B12] hover:border-white/20'
-                      }`}
-                    >
-                      <span className="block text-xs font-bold text-white">{m.label}</span>
-                      <span className="mt-0.5 block text-[10px] text-slate-400">{m.desc}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {mode === 'local-2p' && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-xs text-slate-400">2P Control Style:</span>
-                  <button
-                    type="button"
-                    onClick={() => setLocal2pStyle('pass-and-play')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      local2pStyle === 'pass-and-play'
-                        ? 'bg-[#22C55E] text-black'
-                        : 'bg-[#070B12] text-slate-300 border border-white/10'
-                    }`}
-                  >
-                    Pass &amp; Play (Turn Handoff)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLocal2pStyle('simultaneous')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      local2pStyle === 'simultaneous'
-                        ? 'bg-[#22C55E] text-black'
-                        : 'bg-[#070B12] text-slate-300 border border-white/10'
-                    }`}
-                  >
-                    Simultaneous (WASD vs Arrows)
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Team Selection */}
-            <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <h2 className="text-sm font-bold text-white">2. Team Selection (Home vs Away)</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
-                  { label: 'Home (Player 1)', code: homeTeamCode, setCode: setHomeTeamCode },
-                  {
-                    label: mode === 'local-2p' ? 'Away (Player 2)' : 'Away (CPU Rival)',
-                    code: awayTeamCode,
-                    setCode: setAwayTeamCode,
-                  },
+                  { label: 'Your Team', code: homeTeamCode, setCode: setHomeTeamCode },
+                  { label: 'Opponent Team', code: awayTeamCode, setCode: setAwayTeamCode },
                 ].map((side) => (
                   <div key={side.label} className="space-y-2">
                     <span className="text-xs font-semibold text-slate-300 block">{side.label}</span>
@@ -706,335 +654,145 @@ export function PenaltyShootoutPage() {
               </div>
             </div>
 
-            {/* Character Selection */}
-            <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-white">3. Striker &amp; Goalkeeper Profiles</h2>
-                <button
-                  type="button"
-                  onClick={() => setShowAssetStudio((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#070B12] px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-[#22C55E]"
-                >
-                  <Sliders size={12} className="text-[#4ADE80]" />
-                  <span>{showAssetStudio ? 'Hide Asset Studio' : 'Custom GLB / SFX Loader'}</span>
-                </button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <span className="text-xs font-semibold text-slate-300 block">
-                    Home Striker ({homeTeam.shortName})
-                  </span>
-                  <div className="space-y-1.5">
-                    {strikers.map((ch) => (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        onClick={() => setHomeStrikerId(ch.id)}
-                        className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-left transition-all ${
-                          homeStrikerId === ch.id
-                            ? 'border-[#22C55E] bg-[#101C15] text-white'
-                            : 'border-white/[0.06] bg-[#070B12] text-slate-300 hover:border-white/20'
-                        }`}
-                      >
-                        <div>
-                          <span className="text-xs font-bold block">{ch.name}</span>
-                          <span className="text-[10px] text-slate-400">{ch.tagline}</span>
-                        </div>
-                        <span
-                          className="h-4 w-4 rounded-full border border-white/30 shrink-0"
-                          style={{ background: ch.bootsColor }}
-                          title="Boot accent"
-                        />
-                      </button>
-                    ))}
-                  </div>
+            {/* 3D GLB Customization with Live Preview */}
+            <div className="space-y-3 pt-4 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Box size={15} className="text-[#4ADE80]" />
+                  <h2 className="text-sm font-bold text-white">2. Customize 3D Model (.glb)</h2>
                 </div>
-
-                <div className="space-y-2">
-                  <span className="text-xs font-semibold text-slate-300 block">
-                    Away Goalkeeper ({awayTeam.shortName})
-                  </span>
-                  <div className="space-y-1.5">
-                    {keepers.map((ch) => (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        onClick={() => setAwayKeeperId(ch.id)}
-                        className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-left transition-all ${
-                          awayKeeperId === ch.id
-                            ? 'border-[#FACC15] bg-[#19160B] text-white'
-                            : 'border-white/[0.06] bg-[#070B12] text-slate-300 hover:border-white/20'
-                        }`}
-                      >
-                        <div>
-                          <span className="text-xs font-bold block">{ch.name}</span>
-                          <span className="text-[10px] text-slate-400">{ch.tagline}</span>
-                        </div>
-                        <span
-                          className="h-4 w-4 rounded-full border border-white/30 shrink-0"
-                          style={{ background: ch.gloveColor }}
-                          title="Glove accent"
-                        />
-                      </button>
-                    ))}
-
-                    <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#070B12] px-3 py-2">
-                      <span className="text-[11px] text-slate-400">Home Keeper ({homeTeam.shortName})</span>
-                      <select
-                        value={homeKeeperId}
-                        onChange={(e) => setHomeKeeperId(e.target.value)}
-                        className="rounded-lg border border-white/10 bg-[#0B1018] px-2 py-1 text-xs text-white"
-                      >
-                        {keepers.map((k) => (
-                          <option key={k.id} value={k.id}>
-                            {k.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#070B12] px-3 py-2">
-                      <span className="text-[11px] text-slate-400">
-                        {mode === 'local-2p' ? 'Player 2 Striker' : `Away Striker (${awayTeam.shortName})`}
-                      </span>
-                      <select
-                        value={awayStrikerId}
-                        onChange={(e) => setAwayStrikerId(e.target.value)}
-                        className="rounded-lg border border-white/10 bg-[#0B1018] px-2 py-1 text-xs text-white"
-                      >
-                        {strikers.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
+                <span className="text-[11px] text-slate-400">
+                  GK &amp; opponent rigs auto-selected
+                </span>
               </div>
 
-              {showAssetStudio && (
-                <div className="rounded-2xl border border-[#22C55E]/25 bg-[#070B12] p-4 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">Modular Asset Loader</span>
-                    <span className="text-[10px] font-mono text-slate-400">GLTF · Sprite Sheet · SFX</span>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                {/* Live Animated 3D Preview */}
+                <div className="md:col-span-6">
+                  <PenaltyGlbPreview
+                    assets={assetManager}
+                    profile={selectedGlbProfile}
+                    team={homeTeam}
+                    flipFacing={flipCustomFacing}
+                    onToggleFlip={() => setFlipCustomFacing((f) => !f)}
+                  />
+                </div>
+
+                {/* GLB Picker + Upload / URL Loader */}
+                <div className="md:col-span-6 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    {glbModels.map((ch) => {
+                      const active = selectedGlbId === ch.id;
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedGlbId(ch.id);
+                            setFlipCustomFacing(false);
+                          }}
+                          className={`w-full flex items-center justify-between rounded-xl border px-3 py-2.5 text-left transition-all ${
+                            active
+                              ? 'border-[#22C55E] bg-[#101C15] text-white'
+                              : 'border-white/[0.06] bg-[#070B12] text-slate-300 hover:border-white/20'
+                          }`}
+                        >
+                          <div className="min-w-0 pr-2">
+                            <span className="text-xs font-bold block truncate">{ch.name}</span>
+                            <span className="text-[10px] text-slate-400 block truncate">
+                              {ch.tagline}
+                            </span>
+                          </div>
+                          {active ? (
+                            <Check size={15} className="text-[#4ADE80] shrink-0" />
+                          ) : (
+                            <span
+                              className="h-3.5 w-3.5 rounded-full border border-white/25 shrink-0"
+                              style={{ background: ch.bootsColor }}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <span className="text-[11px] font-semibold text-slate-300 block">
-                        Custom Character (.glb or Sprite Sheet)
-                      </span>
-                      <div className="flex gap-1.5">
-                        <select
-                          value={customAssetType}
-                          onChange={(e) => setCustomAssetType(e.target.value as 'gltf' | 'spritesheet')}
-                          className="rounded-lg border border-white/10 bg-[#0B1018] px-2 py-1.5 text-xs text-white"
-                        >
-                          <option value="gltf">3D GLB</option>
-                          <option value="spritesheet">Sprite Sheet</option>
-                        </select>
-                        <select
-                          value={customCharRole}
-                          onChange={(e) =>
-                            setCustomCharRole(e.target.value as 'striker' | 'goalkeeper' | 'both')
-                          }
-                          className="rounded-lg border border-white/10 bg-[#0B1018] px-2 py-1.5 text-xs text-white"
-                        >
-                          <option value="both">Both Roles</option>
-                          <option value="striker">Striker</option>
-                          <option value="goalkeeper">Keeper</option>
-                        </select>
-                      </div>
+                  {/* Upload Local GLB or Paste URL */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#070B12] p-3 space-y-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".glb,.gltf"
+                      onChange={handleUploadCustomGlbFile}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#22C55E]/40 bg-[#101C15] hover:bg-[#14261B] py-2 text-xs font-bold text-[#4ADE80] transition-colors"
+                    >
+                      <Upload size={13} />
+                      <span>Upload Custom .glb File</span>
+                    </button>
+                    <div className="flex gap-1.5">
                       <input
                         type="url"
                         value={customModelUrl}
                         onChange={(e) => setCustomModelUrl(e.target.value)}
-                        placeholder={
-                          customAssetType === 'gltf'
-                            ? '/models/custom-player.glb'
-                            : '/assets/sprites/striker-sheet.png'
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-[#0B1018] px-2.5 py-1.5 text-xs font-mono text-white placeholder:text-slate-500"
-                      />
-                      {customAssetType === 'spritesheet' && (
-                        <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                          <label className="text-slate-400">
-                            Cols
-                            <input
-                              type="number"
-                              min={1}
-                              max={32}
-                              value={customSpriteCols}
-                              onChange={(e) => setCustomSpriteCols(Number(e.target.value))}
-                              className="mt-0.5 w-full rounded border border-white/10 bg-[#0B1018] px-2 py-1 text-white"
-                            />
-                          </label>
-                          <label className="text-slate-400">
-                            Rows
-                            <input
-                              type="number"
-                              min={1}
-                              max={32}
-                              value={customSpriteRows}
-                              onChange={(e) => setCustomSpriteRows(Number(e.target.value))}
-                              className="mt-0.5 w-full rounded border border-white/10 bg-[#0B1018] px-2 py-1 text-white"
-                            />
-                          </label>
-                          <label className="text-slate-400">
-                            FPS
-                            <input
-                              type="number"
-                              min={1}
-                              max={60}
-                              value={customSpriteFps}
-                              onChange={(e) => setCustomSpriteFps(Number(e.target.value))}
-                              className="mt-0.5 w-full rounded border border-white/10 bg-[#0B1018] px-2 py-1 text-white"
-                            />
-                          </label>
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={handleApplyCustomCharacter}
-                        className="rounded-lg bg-[#22C55E] px-3 py-1.5 text-xs font-black text-black hover:bg-[#16A34A]"
-                      >
-                        Load Custom Character
-                      </button>
-                    </div>
-
-                    <div className="space-y-2">
-                      <span className="text-[11px] font-semibold text-slate-300 block">
-                        Custom Sound Effect (.mp3 / .wav / .ogg)
-                      </span>
-                      <div className="flex gap-1.5">
-                        <select
-                          value={customSfxKey}
-                          onChange={(e) => setCustomSfxKey(e.target.value as SoundEffectKey)}
-                          className="rounded-lg border border-white/10 bg-[#0B1018] px-2 py-1.5 text-xs text-white"
-                        >
-                          <option value="whistle">Whistle</option>
-                          <option value="kick">Kick</option>
-                          <option value="goal">Goal</option>
-                          <option value="save">Save</option>
-                          <option value="post">Post Hit</option>
-                          <option value="miss">Miss</option>
-                          <option value="win">Match Win</option>
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() => assetManager.playSound(customSfxKey)}
-                          className="rounded-lg border border-white/15 bg-[#0B1018] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-white/30"
-                        >
-                          Preview SFX
-                        </button>
-                      </div>
-                      <input
-                        type="url"
-                        value={customSfxUrl}
-                        onChange={(e) => setCustomSfxUrl(e.target.value)}
-                        placeholder="/assets/sfx/goal-roar.mp3 (blank to reset)"
-                        className="w-full rounded-lg border border-white/10 bg-[#0B1018] px-2.5 py-1.5 text-xs font-mono text-white placeholder:text-slate-500"
+                        placeholder="https://…/player.glb"
+                        className="flex-1 min-w-0 rounded-lg border border-white/10 bg-[#0B1018] px-2.5 py-1.5 text-[11px] font-mono text-white placeholder:text-slate-500"
                       />
                       <button
                         type="button"
-                        onClick={handleApplyCustomSfx}
-                        className="rounded-lg border border-[#FACC15]/40 bg-[#19160B] px-3 py-1.5 text-xs font-bold text-[#FACC15] hover:border-[#FACC15]"
+                        onClick={handleApplyCustomGlbUrl}
+                        className="rounded-lg bg-[#22C55E] hover:bg-[#16A34A] px-3 py-1.5 text-[11px] font-extrabold text-black shrink-0"
                       >
-                        Apply &amp; Test SFX
+                        Load
                       </button>
                     </div>
                   </div>
                 </div>
-              )}
-            </div>
-
-            {/* Stadium, Ball & Difficulty */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-white/[0.06]">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 block">Broadcast Stadium</label>
-                <select
-                  value={stadiumId}
-                  onChange={(e) => setStadiumId(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#070B12] px-3 py-2 text-xs text-white"
-                >
-                  {activeManifest.stadiums.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 block">Match Ball</label>
-                <select
-                  value={ballId}
-                  onChange={(e) => setBallId(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#070B12] px-3 py-2 text-xs text-white"
-                >
-                  {activeManifest.balls.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-300">AI Difficulty</label>
-                  <span className="font-mono text-xs font-bold text-[#4ADE80] tabular-nums">
-                    {difficulty}/100
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={100}
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(Number(e.target.value))}
-                  className="w-full accent-[#22C55E]"
-                />
               </div>
             </div>
           </div>
 
-          {/* Right: Server-Synced SIDEBET Stake & Kickoff Card */}
+          {/* Right: Mode Selection — vs AI (Free) OR PvP (Real) + Kickoff */}
           <div className="lg:col-span-4 space-y-4 rounded-3xl border border-white/[0.08] bg-[#0B1018] p-5 lg:p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
               <div className="flex items-center gap-2">
                 <Swords size={16} className="text-[#22C55E]" />
-                <h2 className="text-sm font-bold text-white">Match Stakes</h2>
+                <h2 className="text-sm font-bold text-white">3. Choose Mode</h2>
               </div>
               <span className="text-[11px] font-mono text-[#4ADE80] tabular-nums">
                 Bal: ${balance.toFixed(2)}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setWagerMode('practice')}
-                className={`rounded-xl border py-2.5 text-xs font-bold transition-all ${
+                className={`rounded-xl border p-3 text-center transition-all ${
                   wagerMode === 'practice'
                     ? 'border-[#22C55E] bg-[#101C15] text-white'
-                    : 'border-white/10 bg-[#070B12] text-slate-400'
+                    : 'border-white/10 bg-[#070B12] text-slate-400 hover:text-white'
                 }`}
               >
-                Free Practice ($0)
+                <span className="block text-xs font-extrabold">vs AI</span>
+                <span className="mt-0.5 block text-[10px] text-[#4ADE80] font-semibold">Free</span>
               </button>
               <button
                 type="button"
-                disabled={mode !== 'shootout-ai'}
                 onClick={() => setWagerMode('pvp')}
-                className={`rounded-xl border py-2.5 text-xs font-bold transition-all disabled:opacity-40 ${
+                className={`rounded-xl border p-3 text-center transition-all ${
                   wagerMode === 'pvp'
                     ? 'border-[#FACC15] bg-[#19160B] text-[#FACC15]'
-                    : 'border-white/10 bg-[#070B12] text-slate-400'
+                    : 'border-white/10 bg-[#070B12] text-slate-400 hover:text-white'
                 }`}
               >
-                PvP Stake (96% Pot)
+                <span className="block text-xs font-extrabold">PvP</span>
+                <span className="mt-0.5 block text-[10px] text-[#FACC15] font-semibold">
+                  Real (96% Pot)
+                </span>
               </button>
             </div>
 
@@ -1612,40 +1370,6 @@ export function PenaltyShootoutPage() {
                           ))}
                         </div>
                       </div>
-
-                      {/* Simultaneous 2P Keeper Save Circle Pad */}
-                      {mode === 'local-2p' && local2pStyle === 'simultaneous' && (
-                        <div className="pointer-events-auto rounded-2xl border border-[#38BDF8]/40 bg-[#070B14]/92 p-2 shadow-xl">
-                          <span className="block text-[9px] font-mono font-bold text-[#38BDF8] mb-1">
-                            P2 SAVE CIRCLE (ARROWS)
-                          </span>
-                          <div
-                            ref={savePadRef}
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              updateZoneFromPadPointer(savePadRef.current, e.clientX, e.clientY, 'save');
-                            }}
-                            onPointerMove={(e) => {
-                              if (e.buttons > 0 || e.pointerType !== 'mouse') {
-                                e.stopPropagation();
-                                updateZoneFromPadPointer(savePadRef.current, e.clientX, e.clientY, 'save');
-                              }
-                            }}
-                            className="relative h-16 w-48 border-t-2 border-x-2 border-white/35 bg-[#0A1320] rounded-t-sm touch-none cursor-crosshair overflow-hidden"
-                          >
-                            <div
-                              className="absolute rounded-full border-2 border-[#38BDF8] bg-[#38BDF8]/28 pointer-events-none"
-                              style={{
-                                left: `${((snapshot.saveArea.x + 1) / 2) * 100}%`,
-                                top: `${((1 - snapshot.saveArea.y) / 2) * 100}%`,
-                                width: `${snapshot.saveArea.rx * 100}%`,
-                                height: `${snapshot.saveArea.ry * 100}%`,
-                                transform: 'translate(-50%, -50%)',
-                              }}
-                            />
-                          </div>
-                        </div>
-                      )}
 
                       <div className="pointer-events-auto flex items-center gap-2.5 ml-auto">
                         {/* Broadcast Shot Power Gauge */}

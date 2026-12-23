@@ -137,10 +137,95 @@ export class AssetManager {
     const cached = this.gltfCache.get(url);
     if (cached) return cached;
     const promise = new Promise<GLTF>((resolve, reject) => {
-      this.gltfLoader.load(url, resolve, undefined, reject);
+      this.gltfLoader.load(
+        url,
+        resolve,
+        undefined,
+        (err) => {
+          this.gltfCache.delete(url);
+          reject(err);
+        },
+      );
     });
     this.gltfCache.set(url, promise);
     return promise;
+  }
+
+  private async loadMixamoSourceClips(): Promise<{
+    clips: THREE.AnimationClip[];
+    sourceHipsY: number;
+  } | null> {
+    try {
+      const refGltf = await this.loadGLTF('/models/footballer-animated.glb');
+      const refHips = refGltf.scene.getObjectByName('mixamorig5:Hips');
+      const sourceHipsY = refHips && refHips.position.y > 0.001 ? refHips.position.y : 0.928;
+      return { clips: refGltf.animations ?? [], sourceHipsY };
+    } catch {
+      return null;
+    }
+  }
+
+  private retargetClipsForRig(
+    targetRoot: THREE.Object3D,
+    sourceClips: THREE.AnimationClip[],
+    sourceHipsY: number,
+  ): THREE.AnimationClip[] {
+    const nodeNames = new Set<string>();
+    let targetPrefix = 'mixamorig:';
+    let targetHips: THREE.Object3D | null = null;
+    targetRoot.traverse((obj) => {
+      if (obj.name) {
+        nodeNames.add(obj.name);
+        const match = obj.name.match(/^(mixamorig\d*:)Hips$/i);
+        if (match) {
+          targetPrefix = match[1];
+          targetHips = obj;
+        }
+      }
+    });
+    if (!targetHips) {
+      const bareHips = targetRoot.getObjectByName('Hips');
+      if (bareHips) {
+        targetPrefix = '';
+        targetHips = bareHips;
+      } else {
+        return [];
+      }
+    }
+
+    const hipsObj = targetHips as THREE.Object3D;
+    const hipsPosScale =
+      hipsObj.position.y > 0.001 && sourceHipsY > 0.001
+        ? hipsObj.position.y / sourceHipsY
+        : 1;
+
+    const retargeted: THREE.AnimationClip[] = [];
+    for (const srcClip of sourceClips) {
+      const tracks: THREE.KeyframeTrack[] = [];
+      for (const track of srcClip.tracks) {
+        const dotIdx = track.name.indexOf('.');
+        if (dotIdx <= 0) continue;
+        const rawNode = track.name.slice(0, dotIdx);
+        const prop = track.name.slice(dotIdx + 1);
+        const stripped = rawNode.replace(/^mixamorig\d*:/i, '');
+        const mappedNode = `${targetPrefix}${stripped}`;
+        if (!nodeNames.has(mappedNode)) continue;
+
+        const cloned = track.clone();
+        cloned.name = `${mappedNode}.${prop}`;
+        if (prop === 'position' && Math.abs(hipsPosScale - 1) > 0.02) {
+          const vals = cloned.values as Float32Array;
+          for (let i = 0; i < vals.length; i++) {
+            vals[i] *= hipsPosScale;
+          }
+        }
+        tracks.push(cloned);
+      }
+      if (tracks.length > 0) {
+        retargeted.push(new THREE.AnimationClip(srcClip.name, srcClip.duration, tracks));
+      }
+    }
+    return retargeted;
   }
 
   async loadTexture(url: string): Promise<THREE.Texture> {
@@ -681,7 +766,12 @@ export class AssetManager {
     if (profile.source.type === 'gltf') {
       try {
         const gltf = await this.loadGLTF(profile.source.url);
-        return this.buildGLTFCharacterRig(gltf, profile, team, role, facingZ);
+        const needsRetarget =
+          profile.source.retargetFromMixamo ||
+          (profile.source.url !== '/models/footballer-animated.glb' &&
+            (gltf.animations?.length ?? 0) < 6);
+        const mixamoSource = needsRetarget ? await this.loadMixamoSourceClips() : null;
+        return this.buildGLTFCharacterRig(gltf, profile, team, role, facingZ, mixamoSource);
       } catch (err) {
         console.warn('Falling back to procedural PBR character rig:', err);
       }
@@ -705,13 +795,50 @@ export class AssetManager {
     team: TeamConfig,
     role: 'striker' | 'goalkeeper',
     facingZ: 1 | -1,
+    mixamoSource: { clips: THREE.AnimationClip[]; sourceHipsY: number } | null = null,
   ): CharacterRigInstance {
     const root = new THREE.Group();
+    const orientGroup = new THREE.Group();
     const clonedModel = SkeletonUtils.clone(gltf.scene) as THREE.Group;
-    const scale = profile.source.type === 'gltf' ? (profile.source.scale ?? 1.0) : 1.0;
-    clonedModel.scale.setScalar(scale);
-    clonedModel.rotation.y = facingZ === -1 ? Math.PI : 0;
-    root.add(clonedModel);
+
+    // Auto-normalize height to ~1.78m and ground feet cleanly at y = 0
+    const userScale = profile.source.type === 'gltf' ? (profile.source.scale ?? 1.0) : 1.0;
+    const isBuiltInFootballer =
+      profile.source.type === 'gltf' &&
+      profile.source.url === '/models/footballer-animated.glb';
+
+    if (isBuiltInFootballer) {
+      clonedModel.scale.setScalar(userScale);
+    } else {
+      clonedModel.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(clonedModel);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      if (Number.isFinite(size.y) && size.y > 0.05) {
+        const targetHeight = 1.78 * userScale;
+        const normScale = targetHeight / size.y;
+        clonedModel.scale.multiplyScalar(normScale);
+        clonedModel.position.set(
+          -center.x * normScale,
+          -box.min.y * normScale,
+          -center.z * normScale,
+        );
+      } else {
+        clonedModel.scale.setScalar(userScale);
+      }
+    }
+
+    // Desired facing: striker faces goal (-Z -> PI), keeper faces striker (+Z -> 0)
+    const forwardOffset =
+      profile.source.type === 'gltf'
+        ? (profile.source.forwardOffset ?? (isBuiltInFootballer ? Math.PI : 0))
+        : 0;
+    const desiredYaw = facingZ === 1 ? 0 : Math.PI;
+    orientGroup.rotation.y = desiredYaw + forwardOffset;
+    orientGroup.add(clonedModel);
+    root.add(orientGroup);
 
     const fabricBump = this.getFabricBumpTexture();
     const createdMaterials: THREE.Material[] = [];
@@ -736,7 +863,9 @@ export class AssetManager {
     const secondary = role === 'goalkeeper' ? team.gkSecondaryColor : team.secondaryColor;
     const socks = team.socksColor;
 
-    const meshMap: Record<string, THREE.Mesh> = {};
+    const primaryTintMats: THREE.MeshStandardMaterial[] = [];
+    const secondaryTintMats: THREE.MeshStandardMaterial[] = [];
+    const sockTintMats: THREE.MeshStandardMaterial[] = [];
 
     clonedModel.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -744,11 +873,12 @@ export class AssetManager {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
-        meshMap[mesh.name] = mesh;
 
         const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-        const diffuseMap =
-          (origMat as THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | undefined)?.map ?? null;
+        const stdOrig = origMat as THREE.MeshStandardMaterial | undefined;
+        const diffuseMap = stdOrig?.map ?? null;
+        const matName = (stdOrig?.name || '').toLowerCase();
+        const meshNameLower = mesh.name.toLowerCase();
 
         if (mesh.name === 'Player_Jersey') {
           const mat = new THREE.MeshStandardMaterial({
@@ -761,6 +891,7 @@ export class AssetManager {
           });
           mesh.material = mat;
           createdMaterials.push(mat);
+          primaryTintMats.push(mat);
         } else if (mesh.name === 'Player_Shorts') {
           const mat = new THREE.MeshStandardMaterial({
             color: new THREE.Color(secondary),
@@ -772,6 +903,7 @@ export class AssetManager {
           });
           mesh.material = mat;
           createdMaterials.push(mat);
+          secondaryTintMats.push(mat);
         } else if (mesh.name === 'Player_Socks') {
           const mat = new THREE.MeshStandardMaterial({
             color: new THREE.Color(socks),
@@ -782,6 +914,7 @@ export class AssetManager {
           });
           mesh.material = mat;
           createdMaterials.push(mat);
+          sockTintMats.push(mat);
         } else if (mesh.name === 'Ch38_Shoes') {
           const mat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color(profile.bootsColor),
@@ -807,8 +940,7 @@ export class AssetManager {
           });
           mesh.material = mat;
           createdMaterials.push(mat);
-        } else {
-          // Ch38_Body keeps skin/face UV texture with realistic stadium lighting response
+        } else if (mesh.name === 'Ch38_Body') {
           const mat = new THREE.MeshStandardMaterial({
             color: new THREE.Color(profile.skinToneTint ?? '#FFFFFF'),
             map: diffuseMap,
@@ -818,11 +950,38 @@ export class AssetManager {
           });
           mesh.material = mat;
           createdMaterials.push(mat);
+        } else if (origMat) {
+          // Custom / bundled GLBs (Xbot, Soldier, RobotExpressive, Ready Player Me, etc.)
+          const clonedMat = origMat.clone();
+          if ((clonedMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            const sm = clonedMat as THREE.MeshStandardMaterial;
+            if (/^main$|jersey|shirt|kit|torso/.test(matName) || /jersey|shirt|torso/.test(meshNameLower)) {
+              sm.color.set(primary);
+              primaryTintMats.push(sm);
+            } else if (/beta_highlimbs/.test(matName)) {
+              sm.color.set(primary);
+              sm.metalness = 0.25;
+              sm.roughness = 0.42;
+              primaryTintMats.push(sm);
+            } else if (/beta_joints/.test(matName) || /^grey$/.test(matName)) {
+              sm.color.set(secondary);
+              secondaryTintMats.push(sm);
+            } else if (/short|pant/.test(meshNameLower) || /short|pant/.test(matName)) {
+              sm.color.set(secondary);
+              secondaryTintMats.push(sm);
+            } else if (/sock/.test(meshNameLower) || /sock/.test(matName)) {
+              sm.color.set(socks);
+              sockTintMats.push(sm);
+            }
+            sm.envMapIntensity = 0.9;
+          }
+          mesh.material = clonedMat;
+          createdMaterials.push(clonedMat);
         }
       }
     });
 
-    // Attach sculpted padded PBR goalkeeper gloves to Mixamo hand bones
+    // Attach sculpted padded PBR goalkeeper gloves to Mixamo hand bones (supports mixamorig5:, mixamorig:, bare)
     if (role === 'goalkeeper') {
       const gloveBackMat = new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(profile.gloveColor),
@@ -847,7 +1006,14 @@ export class AssetManager {
       createdMaterials.push(gloveBackMat, latexPalmMat, cuffMat);
       createdGeometries.push(palmGeo, padGeo, cuffGeo);
 
-      for (const boneName of ['mixamorig5:LeftHand', 'mixamorig5:RightHand']) {
+      const handBoneNames: string[] = [];
+      clonedModel.traverse((obj) => {
+        if (/^(mixamorig\d*:)?(LeftHand|RightHand)$/i.test(obj.name)) {
+          handBoneNames.push(obj.name);
+        }
+      });
+
+      for (const boneName of handBoneNames.slice(0, 2)) {
         const handBone = clonedModel.getObjectByName(boneName);
         if (handBone) {
           const gloveGroup = new THREE.Group();
@@ -863,41 +1029,75 @@ export class AssetManager {
           cuff.position.set(0, -0.008, 0);
 
           gloveGroup.add(backhand, palmPad, cuff);
+          // Counter-scale gloves if armature itself is scaled in centimeters (0.01)
+          const worldScale = new THREE.Vector3();
+          handBone.getWorldScale(worldScale);
+          if (worldScale.y > 0.0001) {
+            gloveGroup.scale.setScalar(1 / worldScale.y);
+          }
           handBone.add(gloveGroup);
         }
       }
     }
 
     const mixer = new THREE.AnimationMixer(clonedModel);
-    const clips = gltf.animations ?? [];
+    const nativeClips = gltf.animations ?? [];
+    const retargetedClips =
+      mixamoSource && mixamoSource.clips.length > 0
+        ? this.retargetClipsForRig(clonedModel, mixamoSource.clips, mixamoSource.sourceHipsY)
+        : [];
+    // Prefer retargeted soccer clips for specific actions when available while keeping native Idle/Run fallback
+    const clips: THREE.AnimationClip[] =
+      profile.source.type === 'gltf' && profile.source.retargetFromMixamo && retargetedClips.length > 0
+        ? [...retargetedClips, ...nativeClips]
+        : [...nativeClips, ...retargetedClips];
+
     const animMap = profile.source.type === 'gltf' ? profile.source.animations ?? {} : {};
+
+    const fuzzyPatterns: Record<CharacterAnimState, RegExp> = {
+      idle: /idle|stand|breath/i,
+      run: /sprint|run|jog/i,
+      kick: /kick|shoot|strike|punch|walkjump|attack/i,
+      celebrate: /spin|bicycle|dance|celebrat|victory|cheer|thumbs|wave/i,
+      miss: /stumble|fall|death|sad|defeat|lose|no/i,
+      diveLeft: /gk_dive|dive|jump|fall/i,
+      diveRight: /gk_dive|dive|jump|fall/i,
+      diveCenter: /gk_catch|catch|block|thumbs|jump/i,
+      catch: /gk_catch|catch|wave|thumbs|yes/i,
+      getUp: /getup|stand/i,
+    };
 
     const resolveClip = (state: CharacterAnimState): THREE.AnimationClip | null => {
       const preferred = animMap[state];
-      const fallbacks: Record<CharacterAnimState, string[]> = {
-        idle: [preferred ?? 'Idle', 'Idle'],
-        run: [preferred ?? 'Run', 'Run', 'Sprint'],
-        kick: [preferred ?? 'Kick', 'Kick'],
-        celebrate: [preferred ?? profile.celebrationAnim, 'Spin', 'Bicycle'],
-        miss: [preferred ?? 'Stumble', 'Stumble', 'Fall'],
-        diveLeft: [preferred ?? 'GK_Dive', 'GK_Dive'],
-        diveRight: [preferred ?? 'GK_Dive', 'GK_Dive'],
-        diveCenter: [preferred ?? 'GK_Catch', 'GK_Catch'],
-        catch: [preferred ?? 'GK_Catch', 'GK_Catch'],
-        getUp: [preferred ?? 'GetUp', 'GetUp', 'Idle'],
+      const exactCandidates: Record<CharacterAnimState, string[]> = {
+        idle: [preferred ?? 'Idle', 'Idle', 'idle'],
+        run: [preferred ?? 'Run', 'Run', 'Sprint', 'Running', 'run'],
+        kick: [preferred ?? 'Kick', 'Kick', 'WalkJump', 'Punch'],
+        celebrate: [preferred ?? profile.celebrationAnim, 'Spin', 'Bicycle', 'Dance', 'Wave'],
+        miss: [preferred ?? 'Stumble', 'Stumble', 'Fall', 'Death', 'sad_pose'],
+        diveLeft: [preferred ?? 'GK_Dive', 'GK_Dive', 'Jump'],
+        diveRight: [preferred ?? 'GK_Dive', 'GK_Dive', 'Jump'],
+        diveCenter: [preferred ?? 'GK_Catch', 'GK_Catch', 'ThumbsUp'],
+        catch: [preferred ?? 'GK_Catch', 'GK_Catch', 'Wave'],
+        getUp: [preferred ?? 'GetUp', 'GetUp', 'Standing', 'Idle'],
       };
-      for (const name of fallbacks[state]) {
+      for (const name of exactCandidates[state]) {
         const found = THREE.AnimationClip.findByName(clips, name);
         if (found) return found;
       }
+      const fuzzy = clips.find((c) => fuzzyPatterns[state].test(c.name));
+      if (fuzzy) return fuzzy;
       return clips[0] ?? null;
     };
 
     const actionCache = new Map<string, THREE.AnimationAction>();
     let currentAction: THREE.AnimationAction | null = null;
-    let currentStateName = '';
+    let currentStateName: CharacterAnimState = 'idle';
+    let stateTime = 0;
 
     const play: CharacterRigInstance['play'] = (state, opts = {}) => {
+      currentStateName = state;
+      stateTime = 0;
       const clip = resolveClip(state);
       if (!clip) return;
       const cacheKey = `${state}:${clip.name}`;
@@ -912,7 +1112,7 @@ export class AssetManager {
       nextAction.clampWhenFinished = !loop;
       nextAction.timeScale = opts.timeScale ?? 1;
 
-      if (currentAction === nextAction && currentStateName === state && nextAction.isRunning()) {
+      if (currentAction === nextAction && nextAction.isRunning()) {
         return;
       }
 
@@ -924,7 +1124,6 @@ export class AssetManager {
         nextAction.fadeIn(fade);
       }
       currentAction = nextAction;
-      currentStateName = state;
     };
 
     play('idle', { loop: true, fade: 0.05 });
@@ -934,15 +1133,29 @@ export class AssetManager {
       play,
       getDuration: (state) => resolveClip(state)?.duration ?? 0.8,
       update: (deltaTime) => {
-        mixer.update(deltaTime);
+        stateTime += deltaTime;
+        if (clips.length > 0) {
+          mixer.update(deltaTime);
+        } else {
+          // Gentle procedural fallback motion when a user uploads a static .glb with no animations
+          if (currentStateName === 'run') {
+            orientGroup.position.y = Math.abs(Math.sin(stateTime * 14)) * 0.12;
+            orientGroup.rotation.x = 0.14;
+          } else if (currentStateName === 'kick') {
+            orientGroup.rotation.x = -Math.sin(Math.min(1, stateTime / 0.4) * Math.PI) * 0.28;
+          } else if (currentStateName === 'celebrate') {
+            orientGroup.position.y = Math.abs(Math.sin(stateTime * 6)) * 0.26;
+            orientGroup.rotation.y += deltaTime * 5;
+          } else {
+            orientGroup.position.y = Math.sin(stateTime * 2.5) * 0.025;
+            orientGroup.rotation.x = 0;
+          }
+        }
       },
       setKitColors: (nextPrimary, nextSecondary, nextSocks) => {
-        const jMat = meshMap['Player_Jersey']?.material as THREE.MeshStandardMaterial | undefined;
-        if (jMat) jMat.color.set(nextPrimary);
-        const sMat = meshMap['Player_Shorts']?.material as THREE.MeshStandardMaterial | undefined;
-        if (sMat) sMat.color.set(nextSecondary);
-        const kMat = meshMap['Player_Socks']?.material as THREE.MeshStandardMaterial | undefined;
-        if (kMat) kMat.color.set(nextSocks);
+        primaryTintMats.forEach((m) => m.color.set(nextPrimary));
+        secondaryTintMats.forEach((m) => m.color.set(nextSecondary));
+        sockTintMats.forEach((m) => m.color.set(nextSocks));
       },
       dispose: () => {
         mixer.stopAllAction();

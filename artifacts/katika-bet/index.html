@@ -153,7 +153,21 @@
           if (!hidden && t) showError(t);
         });
 
+        function isViteHmrWsRejection(e) {
+          var r = e && e.reason;
+          var t = (r && r.message) ? String(r.message) : String(r || '');
+          var stack = (r && r.stack) ? String(r.stack) : '';
+          return (
+            t.indexOf('WebSocket closed without opened') !== -1 &&
+            (stack === '' || stack.indexOf('/@vite/client') !== -1)
+          );
+        }
+
         window.addEventListener('unhandledrejection', function (e) {
+          if (isViteHmrWsRejection(e)) {
+            if (typeof e.preventDefault === 'function') e.preventDefault();
+            return;
+          }
           var r = e && e.reason;
           var t = (r && r.message) ? r.message : String(r || '');
           if (isModuleLoadFailure(t) && tryOneShotReload()) return;
