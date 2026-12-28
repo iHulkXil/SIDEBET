@@ -20,7 +20,9 @@ export class Goalkeeper {
   private diveProgress = 0;
   private diveDuration = 0.56;
   private diveDirection: Vec2 = { x: 0, y: 0 };
+  private diveStartPosition = { ...this.initialPosition };
   private targetPosition = { ...this.initialPosition };
+  private previewTargetX = 0;
   private anticipationPhase = 0;
 
   constructor(
@@ -50,28 +52,34 @@ export class Goalkeeper {
       this.rig?.setKitColors(team.gkPrimaryColor, team.gkSecondaryColor, team.socksColor, profile.gloveColor);
       return;
     }
+    const prevKey = this.activeProfileKey;
     this.activeProfileKey = profileKey;
     const token = ++this.rigLoadToken;
     this.profile = profile;
     this.team = team;
-    if (this.rig) {
-      this.group.remove(this.rig.root);
-      this.rig.dispose();
-      this.rig = null;
+    try {
+      const nextRig = await this.assets.createCharacterRig({
+        profile,
+        team,
+        role: 'goalkeeper',
+        facingZ: 1,
+      });
+      if (token !== this.rigLoadToken) {
+        nextRig.dispose();
+        return;
+      }
+      if (this.rig) {
+        this.group.remove(this.rig.root);
+        this.rig.dispose();
+      }
+      this.rig = nextRig;
+      this.group.add(nextRig.root);
+      nextRig.play('idle', { loop: true, fade: 0.05 });
+    } catch {
+      if (token === this.rigLoadToken) {
+        this.activeProfileKey = prevKey;
+      }
     }
-    const nextRig = await this.assets.createCharacterRig({
-      profile,
-      team,
-      role: 'goalkeeper',
-      facingZ: 1,
-    });
-    if (token !== this.rigLoadToken) {
-      nextRig.dispose();
-      return;
-    }
-    this.rig = nextRig;
-    this.group.add(nextRig.root);
-    nextRig.play('idle', { loop: true, fade: 0.05 });
   }
 
   setDifficulty(difficulty: number): void {
@@ -82,12 +90,24 @@ export class Goalkeeper {
 
   setPlayerControlled(isPlayerControlled: boolean): void {
     this.isPlayerControlled = isPlayerControlled;
+    if (!isPlayerControlled) {
+      this.previewTargetX = 0;
+    }
+  }
+
+  setPreviewTargetX(normX: number): void {
+    this.previewTargetX = THREE.MathUtils.clamp(normX * 1.9, -1.9, 1.9);
   }
 
   diveToGoalRegion(saveArea: GoalRegion, goalWidth = 7.32, goalHeight = 2.44): void {
     if (this.isDiving) return;
     this.isDiving = true;
     this.diveProgress = 0;
+    this.diveStartPosition = {
+      x: this.group.position.x,
+      y: this.group.position.y,
+      z: this.group.position.z,
+    };
 
     this.diveDirection = { x: saveArea.x, y: saveArea.y };
 
@@ -113,6 +133,11 @@ export class Goalkeeper {
     if (this.isDiving) return;
     this.isDiving = true;
     this.diveProgress = 0;
+    this.diveStartPosition = {
+      x: this.group.position.x,
+      y: this.group.position.y,
+      z: this.group.position.z,
+    };
 
     if (useAiPrediction && 'z' in directionOrVelocity) {
       this.diveDirection = getGoalkeeperDiveDirection(directionOrVelocity, this.difficulty);
@@ -169,39 +194,50 @@ export class Goalkeeper {
       const easeOutQuad = 1 - Math.pow(1 - this.diveProgress, 2);
 
       this.group.position.x = THREE.MathUtils.lerp(
-        this.initialPosition.x,
+        this.diveStartPosition.x,
         this.targetPosition.x,
         easeOutQuad,
       );
       this.group.position.y = THREE.MathUtils.lerp(
-        this.initialPosition.y,
+        this.diveStartPosition.y,
         this.targetPosition.y,
         easeOutQuad,
       );
       this.group.position.z = THREE.MathUtils.lerp(
-        this.initialPosition.z,
+        this.diveStartPosition.z,
         this.targetPosition.z,
         easeOutQuad,
       );
 
-      // Smooth cartoon lateral dive bank left/right while GK_Dive clip plays
+      // Smooth lateral dive bank left/right while GK_Dive clip plays
       const maxTilt = this.diveDirection.x < 0 ? 0.82 : this.diveDirection.x > 0 ? -0.82 : 0;
       this.group.rotation.z = maxTilt * easeOutQuad;
     } else {
-      // Keeper pre-kick anticipation shuffle
+      // Keeper pre-kick anticipation shuffle (tracks Save Circle when player-controlled)
       this.anticipationPhase += dt * (2.2 + (this.difficulty / 100) * 1.4);
       const shuffleX = Math.sin(this.anticipationPhase) * 0.28;
-      if (!this.isPlayerControlled) {
+      if (this.isPlayerControlled) {
+        const targetX = this.previewTargetX + shuffleX * 0.28;
+        this.group.position.x = THREE.MathUtils.damp(this.group.position.x, targetX, 8.5, dt);
+        this.group.rotation.z = THREE.MathUtils.damp(
+          this.group.rotation.z,
+          -(this.previewTargetX - this.group.position.x) * 0.14 - Math.sin(this.anticipationPhase) * 0.04,
+          10,
+          dt,
+        );
+      } else {
         this.group.position.x = THREE.MathUtils.lerp(this.group.position.x, shuffleX, dt * 4);
+        this.group.rotation.z = -Math.sin(this.anticipationPhase) * 0.06;
       }
-      this.group.rotation.z = -Math.sin(this.anticipationPhase) * 0.06;
     }
   }
 
   reset(): void {
     this.isDiving = false;
     this.diveProgress = 0;
+    this.previewTargetX = 0;
     this.diveDirection = { x: 0, y: 0 };
+    this.diveStartPosition = { ...this.initialPosition };
     this.targetPosition = { ...this.initialPosition };
     this.group.position.set(
       this.initialPosition.x,

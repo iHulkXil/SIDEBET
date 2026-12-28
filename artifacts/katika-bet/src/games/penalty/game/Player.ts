@@ -87,28 +87,34 @@ export class Player {
       this.rig?.setKitColors(team.primaryColor, team.secondaryColor, team.socksColor, profile.gloveColor);
       return;
     }
+    const prevKey = this.activeProfileKey;
     this.activeProfileKey = profileKey;
     const token = ++this.rigLoadToken;
     this.profile = profile;
     this.team = team;
-    if (this.rig) {
-      this.group.remove(this.rig.root);
-      this.rig.dispose();
-      this.rig = null;
+    try {
+      const nextRig = await this.assets.createCharacterRig({
+        profile,
+        team,
+        role: 'striker',
+        facingZ: -1,
+      });
+      if (token !== this.rigLoadToken) {
+        nextRig.dispose();
+        return;
+      }
+      if (this.rig) {
+        this.group.remove(this.rig.root);
+        this.rig.dispose();
+      }
+      this.rig = nextRig;
+      this.group.add(nextRig.root);
+      nextRig.play('idle', { loop: true, fade: 0.05 });
+    } catch {
+      if (token === this.rigLoadToken) {
+        this.activeProfileKey = prevKey;
+      }
     }
-    const nextRig = await this.assets.createCharacterRig({
-      profile,
-      team,
-      role: 'striker',
-      facingZ: -1,
-    });
-    if (token !== this.rigLoadToken) {
-      nextRig.dispose();
-      return;
-    }
-    this.rig = nextRig;
-    this.group.add(nextRig.root);
-    nextRig.play('idle', { loop: true, fade: 0.05 });
   }
 
   setAimHelpersVisible(visible: boolean): void {

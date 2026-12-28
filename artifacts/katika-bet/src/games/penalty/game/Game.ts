@@ -190,10 +190,14 @@ export class Game {
 
   private handleContextLost = (e: Event) => {
     e.preventDefault();
+    this.statusMessage = 'Restoring 3D Arena...';
+    this.subMessage = 'Graphics context paused — waiting for recovery';
+    this.emitSnapshot();
   };
 
   private handleContextRestored = () => {
     this.onResize();
+    this.emitSnapshot();
   };
 
   private createScene(): void {
@@ -348,10 +352,12 @@ export class Game {
       if (this.controls.usePrimaryWasd) {
         this.currentShotArea = { ...this.controls.shotArea };
         this.currentSaveArea = { ...this.controls.saveArea };
+        this.goalkeeper?.setPreviewTargetX(this.currentSaveArea.x);
       } else if (this.activeControlRole === 'shoot') {
         this.currentShotArea = { ...this.controls.shotArea };
       } else {
         this.currentSaveArea = { ...this.controls.saveArea };
+        this.goalkeeper?.setPreviewTargetX(this.currentSaveArea.x);
       }
       this.level?.updateGoalZones(
         this.currentShotArea,
@@ -649,9 +655,14 @@ export class Game {
   }
 
   private updateCameraForRole(): void {
-    // Always maintain ONE behind-striker perspective
-    this.camTargetPos.copy(this.fixedCamPos);
-    this.camLookAtTarget.copy(this.fixedCamLookAt);
+    // Keep behind-striker perspective while pulling slightly closer during GK saves for crisp goal readability
+    if (this.activeControlRole === 'save') {
+      this.camTargetPos.set(0, 2.55, 16.0);
+      this.camLookAtTarget.set(0, 1.16, 0);
+    } else {
+      this.camTargetPos.copy(this.fixedCamPos);
+      this.camLookAtTarget.copy(this.fixedCamLookAt);
+    }
   }
 
   private startAiAutoShotCountdown(): void {
@@ -660,10 +671,11 @@ export class Game {
     this.controls.enabled = true;
     this.revealShotArea = false;
     this.revealSaveArea = true;
+    this.goalkeeper.setPreviewTargetX(this.currentSaveArea.x);
     this.level.updateGoalZones(this.currentShotArea, this.currentSaveArea, false, true);
-    this.countdownSeconds = 4;
-    this.statusMessage = 'Position Your Save Circle';
-    this.subMessage = 'Drag on 3D Goal or Pad · Space locks Save immediately';
+    this.countdownSeconds = 5;
+    this.statusMessage = 'Defend! Position Your Save Circle';
+    this.subMessage = 'Drag on 3D Goal or Pad · Space locks your dive immediately';
     this.assets.playSound('tick');
     this.emitSnapshot();
 
@@ -675,13 +687,13 @@ export class Game {
         return;
       }
       this.countdownSeconds = remaining;
-      this.statusMessage = `Place Save Circle · Shot in ${remaining}`;
+      this.statusMessage = `Defend! Move Save Circle · Shot in ${remaining}`;
       this.assets.playSound('tick');
       this.emitSnapshot();
       this.countdownTimerId = this.scheduleTimer(() => step(remaining - 1), 1000);
     };
 
-    this.countdownTimerId = this.scheduleTimer(() => step(3), 1000);
+    this.countdownTimerId = this.scheduleTimer(() => step(4), 1000);
   }
 
   private chooseAiShotArea(diff: number): { shotArea: GoalRegion; power: number } {
@@ -1192,51 +1204,50 @@ export class Game {
           this.ball.velocity.x += (ballPos.x >= this.goalkeeper.getPosition().x ? 1 : -1) * 4.2;
           this.ball.velocity.y = Math.max(2.0, Math.abs(this.ball.velocity.y) * 0.45);
           this.resolveShot('saved');
-          return;
-        }
-
-        // 2. Swept goal-line crossing & brushed-aluminum post/crossbar collision
-        const crossCheck = checkGoalLineCross(
-          this.ball.previousPosition,
-          { x: ballPos.x, y: ballPos.y, z: ballPos.z },
-          this.level.getGoalBounds(),
-          this.ball.radius,
-        );
-
-        if (crossCheck.hitPost || crossCheck.hitCrossbar) {
-          this.lastHitPost = true;
-          this.assets.playSound('post');
-          this.cameraShake = 0.22;
-          this.triggerSlowMo(0.24, 0.32);
-          this.spawnBurst(
-            new THREE.Vector3(crossCheck.crossX, crossCheck.crossY, 0.1),
-            ['#FFFFFF', '#FDE047', '#94A3B8'],
-            18,
-            4.5,
+        } else {
+          // 2. Swept goal-line crossing & brushed-aluminum post/crossbar collision
+          const crossCheck = checkGoalLineCross(
+            this.ball.previousPosition,
+            { x: ballPos.x, y: ballPos.y, z: ballPos.z },
+            this.level.getGoalBounds(),
+            this.ball.radius,
           );
-          this.ball.velocity.z = Math.abs(this.ball.velocity.z) * 0.55;
-          if (crossCheck.hitPost) {
-            this.ball.velocity.x = -this.ball.velocity.x * 0.65;
-          }
-          if (crossCheck.hitCrossbar) {
-            this.ball.velocity.y = -Math.abs(this.ball.velocity.y) * 0.5;
-          }
-          this.ball.mesh.position.z = Math.max(this.ball.mesh.position.z, 0.25);
-        } else if (crossCheck.crossed) {
-          this.ballEnteredGoal = true;
-          this.level.triggerNetRipple(crossCheck.crossX, crossCheck.crossY, 0.85);
-          this.resolveShot('goal');
-          return;
-        }
 
-        // 3. Missed shot bounds
-        if (
-          ballPos.z < -2.4 ||
-          Math.abs(ballPos.x) > 12 ||
-          !this.ball.isMoving ||
-          this.ballFlightElapsed > 2.4
-        ) {
-          this.resolveShot('missed');
+          if (crossCheck.hitPost || crossCheck.hitCrossbar) {
+            this.lastHitPost = true;
+            this.assets.playSound('post');
+            this.cameraShake = 0.22;
+            this.triggerSlowMo(0.24, 0.32);
+            this.spawnBurst(
+              new THREE.Vector3(crossCheck.crossX, crossCheck.crossY, 0.1),
+              ['#FFFFFF', '#FDE047', '#94A3B8'],
+              18,
+              4.5,
+            );
+            this.ball.velocity.z = Math.abs(this.ball.velocity.z) * 0.55;
+            if (crossCheck.hitPost) {
+              this.ball.velocity.x = -this.ball.velocity.x * 0.65;
+            }
+            if (crossCheck.hitCrossbar) {
+              this.ball.velocity.y = -Math.abs(this.ball.velocity.y) * 0.5;
+            }
+            this.ball.mesh.position.z = Math.max(this.ball.mesh.position.z, 0.25);
+          } else if (crossCheck.crossed) {
+            this.ballEnteredGoal = true;
+            this.level.triggerNetRipple(crossCheck.crossX, crossCheck.crossY, 0.85);
+            this.resolveShot('goal');
+          }
+
+          // 3. Missed shot bounds
+          if (
+            !this.shotResolved &&
+            (ballPos.z < -2.4 ||
+              Math.abs(ballPos.x) > 12 ||
+              !this.ball.isMoving ||
+              this.ballFlightElapsed > 2.4)
+          ) {
+            this.resolveShot('missed');
+          }
         }
       }
     } else {
@@ -1266,6 +1277,7 @@ export class Game {
       this.phase === 'ball-flight' ||
       this.phase === 'shot-result';
 
+    const isSaveFocus = this.activeControlRole === 'save' && this.phase === 'countdown';
     const targetFov =
       this.phase === 'ball-flight'
         ? 51.5
@@ -1273,6 +1285,8 @@ export class Game {
         ? 52.5
         : this.phase === 'running-up'
         ? 55.5
+        : isSaveFocus
+        ? 54.5
         : this.baseFov;
 
     const nextFov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5.5, rawDt);
@@ -1282,14 +1296,17 @@ export class Game {
     }
 
     const ballX = this.ball.getPosition().x;
+    const baseCamX = this.fixedCamPos.x;
+    const baseCamY = isSaveFocus ? 2.55 : this.fixedCamPos.y;
+    const baseCamZ = isSaveFocus ? 16.0 : this.fixedCamPos.z;
     this.camTargetPos.set(
-      this.fixedCamPos.x + (isAction ? THREE.MathUtils.clamp(ballX * 0.08, -0.45, 0.45) : 0),
-      this.fixedCamPos.y + (this.phase === 'ball-flight' ? -0.14 : 0),
-      this.fixedCamPos.z + (this.phase === 'ball-flight' || this.phase === 'shot-result' ? -1.15 : this.phase === 'running-up' ? -0.55 : 0),
+      baseCamX + (isAction ? THREE.MathUtils.clamp(ballX * 0.08, -0.45, 0.45) : 0),
+      baseCamY + (this.phase === 'ball-flight' ? -0.14 : 0),
+      baseCamZ + (this.phase === 'ball-flight' || this.phase === 'shot-result' ? -1.15 : this.phase === 'running-up' ? -0.55 : 0),
     );
     this.camLookAtTarget.set(
       this.fixedCamLookAt.x + (isAction ? THREE.MathUtils.clamp(ballX * 0.14, -0.75, 0.75) : 0),
-      this.fixedCamLookAt.y,
+      isSaveFocus ? 1.16 : this.fixedCamLookAt.y,
       this.fixedCamLookAt.z,
     );
 

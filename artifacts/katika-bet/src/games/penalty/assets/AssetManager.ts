@@ -866,6 +866,7 @@ export class AssetManager {
     const primaryTintMats: THREE.MeshStandardMaterial[] = [];
     const secondaryTintMats: THREE.MeshStandardMaterial[] = [];
     const sockTintMats: THREE.MeshStandardMaterial[] = [];
+    let gloveTintMat: THREE.MeshPhysicalMaterial | null = null;
 
     clonedModel.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -990,6 +991,7 @@ export class AssetManager {
         clearcoat: 0.3,
         clearcoatRoughness: 0.4,
       });
+      gloveTintMat = gloveBackMat;
       const latexPalmMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color('#F8FAFC'),
         roughness: 0.72,
@@ -1006,6 +1008,7 @@ export class AssetManager {
       createdMaterials.push(gloveBackMat, latexPalmMat, cuffMat);
       createdGeometries.push(palmGeo, padGeo, cuffGeo);
 
+      clonedModel.updateMatrixWorld(true);
       const handBoneNames: string[] = [];
       clonedModel.traverse((obj) => {
         if (/^(mixamorig\d*:)?(LeftHand|RightHand)$/i.test(obj.name)) {
@@ -1032,7 +1035,7 @@ export class AssetManager {
           // Counter-scale gloves if armature itself is scaled in centimeters (0.01)
           const worldScale = new THREE.Vector3();
           handBone.getWorldScale(worldScale);
-          if (worldScale.y > 0.0001) {
+          if (Number.isFinite(worldScale.y) && worldScale.y > 0.0001) {
             gloveGroup.scale.setScalar(1 / worldScale.y);
           }
           handBone.add(gloveGroup);
@@ -1152,10 +1155,13 @@ export class AssetManager {
           }
         }
       },
-      setKitColors: (nextPrimary, nextSecondary, nextSocks) => {
+      setKitColors: (nextPrimary, nextSecondary, nextSocks, nextGloveColor) => {
         primaryTintMats.forEach((m) => m.color.set(nextPrimary));
         secondaryTintMats.forEach((m) => m.color.set(nextSecondary));
         sockTintMats.forEach((m) => m.color.set(nextSocks));
+        if (gloveTintMat && nextGloveColor) {
+          gloveTintMat.color.set(nextGloveColor);
+        }
       },
       dispose: () => {
         mixer.stopAllAction();

@@ -3,8 +3,6 @@ import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
-  Box,
-  Check,
   Loader2,
   Play,
   RotateCcw,
@@ -12,7 +10,6 @@ import {
   Sparkles,
   Swords,
   Trophy,
-  Upload,
   Users,
   Volume2,
   VolumeX,
@@ -29,7 +26,6 @@ import { AssetManager } from '@/games/penalty/assets/AssetManager';
 import { DEFAULT_ASSET_MANIFEST } from '@/games/penalty/assets/AssetManifest';
 import { Game } from '@/games/penalty/game/Game';
 import type {
-  CharacterProfile,
   MatchStateSnapshot,
   ShootoutMatchConfig,
 } from '@/games/penalty/types';
@@ -61,22 +57,11 @@ export function PenaltyShootoutPage() {
   const { recordGamePlay } = useKyc();
   const { toast } = useToast();
 
-  // Shared asset manager (manifest-driven so characters/stadiums/SFX swap cleanly)
-  const [manifestVersion, setManifestVersion] = useState<number>(0);
+  // Shared asset manager using one unified 3D model set across all teams and roles
   const assetManager = useMemo(() => new AssetManager(DEFAULT_ASSET_MANIFEST), []);
-  const activeManifest = useMemo(() => assetManager.getManifest(), [assetManager, manifestVersion]);
+  const activeManifest = useMemo(() => assetManager.getManifest(), [assetManager]);
 
-  // Available selectable GLB models (all 'both' role; GK rigs are auto-assigned silently)
-  const glbModels = useMemo(
-    () => activeManifest.characters.filter((c) => c.role === 'both' && c.source.type === 'gltf'),
-    [activeManifest.characters],
-  );
-  const autoKeepers = useMemo(
-    () => activeManifest.characters.filter((c) => c.role === 'goalkeeper'),
-    [activeManifest.characters],
-  );
-
-  // Match setup state: ONLY Team, vs AI (Free) / PvP (Real), and GLB model selection are user-facing
+  // Match setup state: ONLY Team and vs AI (Free) / PvP (Real) are user-facing
   const mode = 'shootout-ai' as const;
   const local2pStyle = 'pass-and-play' as const;
   const difficulty = 55;
@@ -85,21 +70,15 @@ export function PenaltyShootoutPage() {
 
   const [homeTeamCode, setHomeTeamCode] = useState<string>('ng');
   const [awayTeamCode, setAwayTeamCode] = useState<string>('br');
-  const [selectedGlbId, setSelectedGlbId] = useState<string>(glbModels[0]?.id ?? 'striker-ace');
-  const [flipCustomFacing, setFlipCustomFacing] = useState<boolean>(false);
-  const [customModelUrl, setCustomModelUrl] = useState<string>('');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const customObjectUrlRef = useRef<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const soundEnabledRef = useRef<boolean>(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
 
-  // Automatically assign striker & goalkeeper rigs under the hood
-  const homeStrikerId = selectedGlbId;
-  const awayStrikerId = useMemo(() => {
-    const alt = glbModels.find((m) => m.id !== selectedGlbId);
-    return alt?.id ?? selectedGlbId;
-  }, [glbModels, selectedGlbId]);
-  const homeKeeperId = autoKeepers[0]?.id ?? 'keeper-wall';
-  const awayKeeperId = autoKeepers[1]?.id ?? autoKeepers[0]?.id ?? 'keeper-cat';
+  // All strikers and goalkeepers share the single preloaded footballer-animated.glb model set
+  const homeStrikerId = 'striker-ace';
+  const awayStrikerId = 'striker-ace';
+  const homeKeeperId = 'keeper-wall';
+  const awayKeeperId = 'keeper-wall';
 
   // SIDEBET PvP wager state (server-synced USD balance ledger)
   const [wagerMode, setWagerMode] = useState<'practice' | 'pvp'>('practice');
@@ -133,30 +112,30 @@ export function PenaltyShootoutPage() {
   );
   const prizeUsd = wagerMode === 'pvp' ? Number((safeStakeUsd * 2 * 0.96).toFixed(2)) : 0;
 
-  // Preload rigged GLB + sync server balance on mount
+  // Preload unified 3D GLB once and dispose only on final unmount
   useEffect(() => {
     let active = true;
     void assetManager.preloadCoreAssets().then(() => {
       if (active) setAssetsReady(true);
     });
+    return () => {
+      active = false;
+      assetManager.dispose();
+    };
+  }, [assetManager]);
+
+  // Sync server wallet balance whenever auth status updates without disposing live textures
+  useEffect(() => {
     if (authenticated) {
       void refreshBalance();
     }
-    return () => {
-      active = false;
-      if (customObjectUrlRef.current) {
-        URL.revokeObjectURL(customObjectUrlRef.current);
-        customObjectUrlRef.current = null;
-      }
-      assetManager.dispose();
-    };
-  }, [assetManager, authenticated, refreshBalance]);
+  }, [authenticated, refreshBalance]);
 
   const homeTeam = useMemo(() => assetManager.getTeam(homeTeamCode), [assetManager, homeTeamCode]);
   const awayTeam = useMemo(() => assetManager.getTeam(awayTeamCode), [assetManager, awayTeamCode]);
-  const selectedGlbProfile = useMemo(
-    () => glbModels.find((m) => m.id === selectedGlbId) ?? glbModels[0] ?? assetManager.getCharacter(selectedGlbId),
-    [assetManager, glbModels, selectedGlbId],
+  const unifiedCharacterProfile = useMemo(
+    () => assetManager.getCharacter(homeStrikerId),
+    [assetManager, homeStrikerId],
   );
 
   const lockServerPvpStake = useCallback(
@@ -307,26 +286,9 @@ export function PenaltyShootoutPage() {
   const settleRef = useRef(settleMatchIfStaked);
   settleRef.current = settleMatchIfStaked;
 
-  // Mount / tear down Three.js Broadcast Game engine only when arena starts or config changes
+  // Mount / tear down Three.js Broadcast Game engine only when arena starts or match config changes
   useEffect(() => {
     if (!inArena || !stageRef.current) return;
-
-    // Apply optional facing flip non-destructively via a derived profile clone
-    let effectiveHomeStrikerId = homeStrikerId;
-    const activeChar = assetManager.getCharacter(homeStrikerId);
-    if (flipCustomFacing && activeChar.source.type === 'gltf') {
-      const flippedId = `${activeChar.id}__flip`;
-      const baseOffset = activeChar.source.forwardOffset ?? 0;
-      assetManager.upsertCharacter({
-        ...activeChar,
-        id: flippedId,
-        source: {
-          ...activeChar.source,
-          forwardOffset: baseOffset + Math.PI,
-        },
-      });
-      effectiveHomeStrikerId = flippedId;
-    }
 
     const config: ShootoutMatchConfig = {
       mode,
@@ -334,13 +296,13 @@ export function PenaltyShootoutPage() {
       difficulty,
       homeTeamCode,
       awayTeamCode,
-      homeStrikerId: effectiveHomeStrikerId,
+      homeStrikerId,
       homeKeeperId,
       awayStrikerId,
       awayKeeperId,
       stadiumId,
       ballId,
-      soundEnabled,
+      soundEnabled: soundEnabledRef.current,
     };
 
     const game = new Game({
@@ -376,78 +338,12 @@ export function PenaltyShootoutPage() {
     awayKeeperId,
     stadiumId,
     ballId,
-    flipCustomFacing,
-    soundEnabled,
   ]);
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
     gameRef.current?.setSoundEnabled(next);
-  };
-
-  const registerCustomGlb = (url: string, displayName: string, tagline: string) => {
-    const id = 'custom-user-glb';
-    const customProfile: CharacterProfile = {
-      id,
-      name: displayName,
-      role: 'both',
-      tagline,
-      hairColor: '#1F1B18',
-      bootsColor: '#22C55E',
-      gloveColor: '#FACC15',
-      celebrationAnim: 'Spin',
-      source: {
-        type: 'gltf',
-        url,
-        scale: 1,
-        forwardOffset: 0,
-        retargetFromMixamo: true,
-      },
-    };
-    assetManager.upsertCharacter(customProfile);
-    setManifestVersion((v) => v + 1);
-    setSelectedGlbId(id);
-    setFlipCustomFacing(false);
-    toast({
-      title: 'Custom GLB Loaded',
-      description: `${displayName} is ready in the 3D preview.`,
-    });
-  };
-
-  const handleApplyCustomGlbUrl = () => {
-    const url = customModelUrl.trim();
-    if (!url || (!url.startsWith('https://') && !url.startsWith('http://') && !url.startsWith('/'))) {
-      toast({
-        title: 'Enter a valid GLB URL',
-        description: 'Use an https:// URL or local /models/*.glb path.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    const rawName = url.split('/').pop()?.replace(/\.(glb|gltf).*$/i, '') || 'Custom GLB';
-    registerCustomGlb(url, rawName.slice(0, 24), 'Custom GLB URL · Auto-Normalized');
-  };
-
-  const handleUploadCustomGlbFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!/\.(glb|gltf)$/i.test(file.name)) {
-      toast({
-        title: 'Unsupported file',
-        description: 'Please select a .glb or .gltf 3D character file.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    if (customObjectUrlRef.current) {
-      URL.revokeObjectURL(customObjectUrlRef.current);
-    }
-    const objectUrl = URL.createObjectURL(file);
-    customObjectUrlRef.current = objectUrl;
-    const cleanName = file.name.replace(/\.(glb|gltf)$/i, '').slice(0, 24) || 'Uploaded GLB';
-    registerCustomGlb(objectUrl, cleanName, 'Local GLB Upload · Auto-Normalized');
-    e.target.value = '';
   };
 
   const handleStartMatch = async () => {
@@ -609,17 +505,17 @@ export function PenaltyShootoutPage() {
         </div>
       </div>
 
-      {/* PRE-MATCH SETUP SCREEN: Team + vs AI (Free) / PvP (Real) + GLB Customization ONLY */}
+      {/* PRE-MATCH SETUP SCREEN: Team Selection + Live Unified Kit Preview + vs AI / PvP */}
       {!inArena ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Teams & Custom 3D GLB Selector with Live Animated Preview */}
+          {/* Left: Teams & Live Unified 3D Kit Preview */}
           <div className="lg:col-span-8 space-y-5 rounded-3xl border border-white/[0.08] bg-[#0B1018] p-5 lg:p-6 shadow-2xl">
             {/* Team Selection */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-white">1. Select Teams</h2>
                 <span className="text-[11px] font-mono text-[#4ADE80]">
-                  {assetsReady ? '3D Arena Ready' : 'Loading 3D Models...'}
+                  {assetsReady ? '3D Arena Ready' : 'Loading 3D Model...'}
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -654,104 +550,19 @@ export function PenaltyShootoutPage() {
               </div>
             </div>
 
-            {/* 3D GLB Customization with Live Preview */}
+            {/* Single Unified 3D Model Live Kit Preview */}
             <div className="space-y-3 pt-4 border-t border-white/[0.06]">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Box size={15} className="text-[#4ADE80]" />
-                  <h2 className="text-sm font-bold text-white">2. Customize 3D Model (.glb)</h2>
-                </div>
+                <h2 className="text-sm font-bold text-white">Team Kit Preview</h2>
                 <span className="text-[11px] text-slate-400">
-                  GK &amp; opponent rigs auto-selected
+                  {homeTeam.name} · Animated 3D Player
                 </span>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-                {/* Live Animated 3D Preview */}
-                <div className="md:col-span-6">
-                  <PenaltyGlbPreview
-                    assets={assetManager}
-                    profile={selectedGlbProfile}
-                    team={homeTeam}
-                    flipFacing={flipCustomFacing}
-                    onToggleFlip={() => setFlipCustomFacing((f) => !f)}
-                  />
-                </div>
-
-                {/* GLB Picker + Upload / URL Loader */}
-                <div className="md:col-span-6 flex flex-col justify-between gap-3">
-                  <div className="space-y-1.5">
-                    {glbModels.map((ch) => {
-                      const active = selectedGlbId === ch.id;
-                      return (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedGlbId(ch.id);
-                            setFlipCustomFacing(false);
-                          }}
-                          className={`w-full flex items-center justify-between rounded-xl border px-3 py-2.5 text-left transition-all ${
-                            active
-                              ? 'border-[#22C55E] bg-[#101C15] text-white'
-                              : 'border-white/[0.06] bg-[#070B12] text-slate-300 hover:border-white/20'
-                          }`}
-                        >
-                          <div className="min-w-0 pr-2">
-                            <span className="text-xs font-bold block truncate">{ch.name}</span>
-                            <span className="text-[10px] text-slate-400 block truncate">
-                              {ch.tagline}
-                            </span>
-                          </div>
-                          {active ? (
-                            <Check size={15} className="text-[#4ADE80] shrink-0" />
-                          ) : (
-                            <span
-                              className="h-3.5 w-3.5 rounded-full border border-white/25 shrink-0"
-                              style={{ background: ch.bootsColor }}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Upload Local GLB or Paste URL */}
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#070B12] p-3 space-y-2">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".glb,.gltf"
-                      onChange={handleUploadCustomGlbFile}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#22C55E]/40 bg-[#101C15] hover:bg-[#14261B] py-2 text-xs font-bold text-[#4ADE80] transition-colors"
-                    >
-                      <Upload size={13} />
-                      <span>Upload Custom .glb File</span>
-                    </button>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="url"
-                        value={customModelUrl}
-                        onChange={(e) => setCustomModelUrl(e.target.value)}
-                        placeholder="https://…/player.glb"
-                        className="flex-1 min-w-0 rounded-lg border border-white/10 bg-[#0B1018] px-2.5 py-1.5 text-[11px] font-mono text-white placeholder:text-slate-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleApplyCustomGlbUrl}
-                        className="rounded-lg bg-[#22C55E] hover:bg-[#16A34A] px-3 py-1.5 text-[11px] font-extrabold text-black shrink-0"
-                      >
-                        Load
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <PenaltyGlbPreview
+                assets={assetManager}
+                profile={unifiedCharacterProfile}
+                team={homeTeam}
+              />
             </div>
           </div>
 
@@ -760,7 +571,7 @@ export function PenaltyShootoutPage() {
             <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
               <div className="flex items-center gap-2">
                 <Swords size={16} className="text-[#22C55E]" />
-                <h2 className="text-sm font-bold text-white">3. Choose Mode</h2>
+                <h2 className="text-sm font-bold text-white">2. Choose Mode</h2>
               </div>
               <span className="text-[11px] font-mono text-[#4ADE80] tabular-nums">
                 Bal: ${balance.toFixed(2)}
@@ -1424,7 +1235,7 @@ export function PenaltyShootoutPage() {
                       <div className="pointer-events-auto flex items-end gap-2">
                         <div className="rounded-2xl border border-[#38BDF8]/40 bg-[#070B14]/92 p-2 shadow-xl">
                           <div className="flex items-center justify-between text-[9px] font-mono font-bold mb-1 px-0.5">
-                            <span className="text-[#38BDF8]">SAVE CIRCLE</span>
+                            <span className="text-[#38BDF8]">{homeTeam.shortName} GK · SAVE CIRCLE</span>
                             <span className="text-slate-400">DRAG TO DIVE</span>
                           </div>
                           <div
