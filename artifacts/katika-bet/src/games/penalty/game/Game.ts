@@ -1,16 +1,12 @@
 /**
  * SIDEBET Champions Broadcast 3D Penalty Shootout Engine
  * - ACESFilmic tone mapping + RoomEnvironment PMREM IBL
- * - Selective GPU UnrealBloomPass (bypassed cleanly on software WebGL with afterDraw pacing)
+ * - Direct WebGL PBR rendering (avoids HalfFloat bloom/OutputPass black-screen washouts across GPUs)
  * - Locked single behind-striker camera with FOV micro-zoom, impact shake & 0.35s slow-motion beat
  * - Overlapping circular Shot/Save goal zones strictly controlling save probability
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { AssetManager } from '../assets/AssetManager';
 import type {
   GoalRegion,
@@ -48,8 +44,6 @@ export class Game {
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private renderer!: THREE.WebGLRenderer;
-  private composer: EffectComposer | null = null;
-  private bloomPass: UnrealBloomPass | null = null;
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -211,15 +205,25 @@ export class Game {
     this.camera.position.copy(this.fixedCamPos);
     this.camera.lookAt(this.fixedCamLookAt);
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: !this.isSoftwareGl,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: false,
+        powerPreference: 'default',
+      });
+    }
+    this.renderer.setClearColor('#071022', 1);
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -238,26 +242,6 @@ export class Game {
       pmrem.dispose();
     } catch {
       this.scene.environment = null;
-    }
-
-    // Selective GPU post-processing: crisp floodlight, LED board & holographic reticle bloom
-    if (!this.isSoftwareGl) {
-      try {
-        this.composer = new EffectComposer(this.renderer);
-        this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.composer.setSize(width, height);
-
-        const renderPass = new RenderPass(this.scene, this.camera);
-        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.38, 0.32, 0.9);
-        const outputPass = new OutputPass();
-
-        this.composer.addPass(renderPass);
-        this.composer.addPass(this.bloomPass);
-        this.composer.addPass(outputPass);
-      } catch {
-        this.composer = null;
-        this.bloomPass = null;
-      }
     }
 
     this.renderer.domElement.style.display = 'block';
@@ -280,13 +264,6 @@ export class Game {
     const pr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(width, height);
-    if (this.composer) {
-      this.composer.setPixelRatio(pr);
-      this.composer.setSize(width, height);
-    }
-    if (this.bloomPass) {
-      this.bloomPass.setSize(width, height);
-    }
   }
 
   private initEntities(): void {
@@ -308,7 +285,11 @@ export class Game {
     );
 
     if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch {
+        // Safe to continue; shaders compile lazily on first draw
+      }
     }
   }
 
@@ -1166,16 +1147,7 @@ export class Game {
 
     this.updateScene(simDt, rawDt);
 
-    if (this.composer && !this.isSoftwareGl) {
-      try {
-        this.composer.render();
-      } catch {
-        this.composer = null;
-        this.renderer.render(this.scene, this.camera);
-      }
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    this.renderer.render(this.scene, this.camera);
 
     this.scheduleNextFrame();
   };
@@ -1398,11 +1370,6 @@ export class Game {
     this.ball.dispose();
     this.level.dispose();
 
-    if (this.composer) {
-      this.composer.dispose();
-      this.composer = null;
-    }
-    this.bloomPass = null;
     if (this.envRenderTarget) {
       this.envRenderTarget.dispose();
       this.envRenderTarget = null;

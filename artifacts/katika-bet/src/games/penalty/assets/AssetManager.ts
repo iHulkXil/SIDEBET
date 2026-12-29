@@ -871,6 +871,9 @@ export class AssetManager {
     clonedModel.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
+        if (!mesh.geometry.attributes.normal || mesh.geometry.attributes.normal.count === 0) {
+          mesh.geometry.computeVertexNormals();
+        }
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
