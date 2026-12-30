@@ -1,140 +1,171 @@
+import fs from "fs";
+import path from "path";
 import { Router, type IRouter } from "express";
 import { authenticateRequest } from "../lib/privy-auth";
 
+/**
+ * Free-to-play ⚽ economy
+ * - Every UTC day at 00:00 each user is granted 1 ball
+ * - Ball expires (bursts) at 23:59:59 UTC same day
+ * - PvP games cost 1 ball to enter
+ */
 const router: IRouter = Router();
 
-export const MAX_DAILY_BALLS = 3;
-export const POINTS_PER_BALL = 500;
+export const BALLS_PER_DAY = 1;
+export const BALL_COST_PER_GAME = 1;
 
 interface BallRecord {
   balls: number;
-  ballsMinedToday: number;
-  lastMinedDate: string;
-  points: number;
+  dayKey: string;
+  grantedAt: string;
+  expiresAt: string;
+  gamesPlayedToday: number;
 }
 
-const ballStore = new Map<string, BallRecord>();
+const DATA_DIR = path.resolve(process.cwd(), ".data");
+const BALL_FILE = path.join(DATA_DIR, "sidebet_balls.json");
+
+type BallStore = Record<string, BallRecord>;
 
 function getTodayUtc(): string {
-  return new Date().toISOString().split("T")[0];
+  return new Date().toISOString().slice(0, 10);
 }
 
-function getUserRecord(userId: string): BallRecord {
-  const today = getTodayUtc();
-  let record = ballStore.get(userId);
-  if (!record) {
-    record = {
-      balls: 3, // Welcome 3 $BALL for new users so they can play immediately!
-      ballsMinedToday: 0,
-      lastMinedDate: today,
-      points: 250,
-    };
-    ballStore.set(userId, record);
-  } else if (record.lastMinedDate !== today) {
-    record.ballsMinedToday = 0;
-    record.lastMinedDate = today;
+function endOfUtcDayIso(dayKey: string): string {
+  return `${dayKey}T23:59:59.999Z`;
+}
+
+function loadStore(): BallStore {
+  try {
+    if (fs.existsSync(BALL_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(BALL_FILE, "utf-8"));
+      if (parsed && typeof parsed === "object") return parsed as BallStore;
+    }
+  } catch (err) {
+    console.warn("ball store load failed", err);
   }
+  return {};
+}
+
+function saveStore(store: BallStore): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(BALL_FILE, JSON.stringify(store, null, 2), "utf-8");
+  } catch (err) {
+    console.error("ball store save failed", err);
+  }
+}
+
+function syncUserBall(userId: string): BallRecord {
+  const store = loadStore();
+  const today = getTodayUtc();
+  const now = Date.now();
+  let record = store[userId];
+
+  if (!record || record.dayKey !== today) {
+    record = {
+      balls: BALLS_PER_DAY,
+      dayKey: today,
+      grantedAt: new Date().toISOString(),
+      expiresAt: endOfUtcDayIso(today),
+      gamesPlayedToday: 0,
+    };
+    store[userId] = record;
+    saveStore(store);
+    return record;
+  }
+
+  if (now > new Date(record.expiresAt).getTime()) {
+    record.balls = 0;
+    store[userId] = record;
+    saveStore(store);
+  }
+
   return record;
 }
 
-router.get("/ball/status", async (req, res) => {
-  let userId = "guest_user";
-  try {
-    const identity = await authenticateRequest(req);
-    userId = identity.privyUserId;
-  } catch {
-    if (req.query?.userId) {
-      userId = String(req.query.userId);
-    }
-  }
+function publicStatus(record: BallRecord) {
+  const now = Date.now();
+  const expiresMs = new Date(record.expiresAt).getTime();
+  const msLeft = Math.max(0, expiresMs - now);
+  const active = record.balls > 0 && msLeft > 0;
+  return {
+    emoji: "⚽",
+    symbol: "BALL",
+    balls: active ? record.balls : 0,
+    dayKey: record.dayKey,
+    grantedAt: record.grantedAt,
+    expiresAt: record.expiresAt,
+    msUntilBurst: msLeft,
+    gamesPlayedToday: record.gamesPlayedToday,
+    ballsPerDay: BALLS_PER_DAY,
+    costPerGame: BALL_COST_PER_GAME,
+    freeToPlay: true,
+    message: active
+      ? `You have ${record.balls} ⚽ today. Bursts at 23:59 UTC.`
+      : "No active ⚽. Next ball drops at 00:00 UTC.",
+  };
+}
 
-  const record = getUserRecord(userId);
-  return res.json({
-    balls: record.balls,
-    ballsMinedToday: record.ballsMinedToday,
-    maxDaily: MAX_DAILY_BALLS,
-    remainingDaily: Math.max(0, MAX_DAILY_BALLS - record.ballsMinedToday),
-    points: record.points,
-    pointsPerBall: POINTS_PER_BALL,
-    lastMinedDate: record.lastMinedDate,
-  });
+async function resolveUserId(req: {
+  headers: Record<string, unknown>;
+  query?: Record<string, unknown>;
+  body?: Record<string, unknown>;
+}): Promise<string | null> {
+  try {
+    const identity = await authenticateRequest(req as never);
+    return identity.privyUserId;
+  } catch {
+    const q = req.query?.userId ?? req.body?.userId;
+    if (q) return String(q);
+    return null;
+  }
+}
+
+router.get("/ball/status", async (req, res) => {
+  const userId = (await resolveUserId(req)) ?? "guest_user";
+  const record = syncUserBall(userId);
+  return res.json({ success: true, userId, ...publicStatus(record) });
 });
 
-router.post("/ball/mint", async (req, res) => {
-  let userId = "guest_user";
-  try {
-    const identity = await authenticateRequest(req);
-    userId = identity.privyUserId;
-  } catch {
-    if (req.body?.userId) {
-      userId = String(req.body.userId);
-    }
-  }
-
-  const record = getUserRecord(userId);
-  const clientPoints = Number(req.body?.points ?? record.points);
-
-  if (record.ballsMinedToday >= MAX_DAILY_BALLS) {
-    return res.status(400).json({
-      error: `Daily limit reached! You have already mined ${MAX_DAILY_BALLS}/${MAX_DAILY_BALLS} $BALL today. Resets at 00:00 UTC.`,
-      balls: record.balls,
-      ballsMinedToday: record.ballsMinedToday,
-      maxDaily: MAX_DAILY_BALLS,
-    });
-  }
-
-  if (clientPoints < POINTS_PER_BALL) {
-    return res.status(400).json({
-      error: `Not enough mined points to mint $BALL. Need ${POINTS_PER_BALL} points (have ${clientPoints}).`,
-      balls: record.balls,
-      ballsMinedToday: record.ballsMinedToday,
-      points: clientPoints,
-    });
-  }
-
-  record.balls += 1;
-  record.ballsMinedToday += 1;
-  record.points = Math.max(0, clientPoints - POINTS_PER_BALL);
-
+router.post("/ball/claim", async (req, res) => {
+  const userId = await resolveUserId(req);
+  if (!userId) return res.status(401).json({ error: "Sign in to claim your daily ⚽." });
+  const record = syncUserBall(userId);
   return res.json({
     success: true,
-    balls: record.balls,
-    ballsMinedToday: record.ballsMinedToday,
-    maxDaily: MAX_DAILY_BALLS,
-    remainingDaily: Math.max(0, MAX_DAILY_BALLS - record.ballsMinedToday),
-    message: `Successfully minted 1 $BALL! (${record.ballsMinedToday}/${MAX_DAILY_BALLS} mined today)`,
+    claimed: record.balls > 0,
+    ...publicStatus(record),
   });
 });
 
 router.post("/ball/consume", async (req, res) => {
-  let userId = "guest_user";
-  try {
-    const identity = await authenticateRequest(req);
-    userId = identity.privyUserId;
-  } catch {
-    if (req.body?.userId) {
-      userId = String(req.body.userId);
-    }
-  }
+  const userId = await resolveUserId(req);
+  if (!userId) return res.status(401).json({ error: "Sign in to play with ⚽." });
 
-  const game = String(req.body?.game || "game");
-  const record = getUserRecord(userId);
+  const game = String(req.body?.game || "pvp").slice(0, 64);
+  const store = loadStore();
+  const record = syncUserBall(userId);
+  const status = publicStatus(record);
 
-  if (record.balls < 1) {
+  if (status.balls < BALL_COST_PER_GAME) {
     return res.status(402).json({
-      error: "You need at least 1 $BALL to play this game. Mine points in the Mining Station to mint up to 3 $BALL daily!",
-      balls: record.balls,
-      needed: 1,
+      error: "No active ⚽. You get 1 ball each day at 00:00 UTC; it bursts at 23:59 UTC.",
+      ...status,
+      needed: BALL_COST_PER_GAME,
     });
   }
 
-  record.balls = Math.max(0, record.balls - 1);
+  record.balls = Math.max(0, record.balls - BALL_COST_PER_GAME);
+  record.gamesPlayedToday += 1;
+  store[userId] = record;
+  saveStore(store);
 
   return res.json({
     success: true,
     game,
-    ballsRemaining: record.balls,
-    message: `1 $BALL consumed to start ${game}.`,
+    message: `1 ⚽ used to start ${game}.`,
+    ...publicStatus(record),
   });
 });
 
