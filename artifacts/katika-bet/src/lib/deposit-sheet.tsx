@@ -24,6 +24,14 @@ export function DepositSheetProvider({ children }: { children: ReactNode }) {
   const [options, setOptions] = useState<DepositSheetOptions>({});
 
   const openDepositSheet = useCallback((opts: DepositSheetOptions = {}) => {
+    // PvP is free-to-play on daily ⚽ — do not push deposit sheet for game stake prompts
+    const reason = String(opts.reason || '');
+    if (/pool|wheel|penalty|8-ball|shootout|pvp stake|enter \$/i.test(reason)) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sidebet:need-ball', { detail: opts }));
+      }
+      return;
+    }
     setOptions(opts);
     setIsOpen(true);
   }, []);
