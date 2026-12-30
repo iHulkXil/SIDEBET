@@ -16,13 +16,13 @@ import {
   getFantasyOverview,
   getFantasyPlayerDetail,
   getOrCreateManagerSquad,
-  payFantasyEntry,
   renameManagerClub,
   sellPlayerToMarket,
   simulateCurrentGameweek,
   updateManagerLineup,
 } from "../lib/fantasy-engine";
 import { VALID_FORMATIONS } from "../lib/fantasy-data";
+import { payFantasyEntry } from "../lib/fantasy-entry";
 import type { FormationKey } from "../lib/fantasy-types";
 
 const router: IRouter = Router();
@@ -90,7 +90,6 @@ router.post("/fantasy/club", async (req, res) => {
   }
 });
 
-/** Optional $1 USD entry from SIDEBET balance into the fantasy prize pot. */
 router.post("/fantasy/enter", async (req, res) => {
   try {
     const identity = await authenticateRequest(req);
@@ -118,7 +117,6 @@ router.post("/fantasy/buy", async (req, res) => {
     const identity = await authenticateRequest(req);
     const playerId = typeof req.body?.playerId === "string" ? req.body.playerId.trim() : "";
     if (!playerId) return res.status(400).json({ error: "Missing playerId." });
-
     const result = buyPlayerFromMarket(identity.privyUserId, playerId);
     if (!result.ok) return res.status(400).json({ error: result.error });
     return res.json({ ...result, overview: getFantasyOverview(identity.privyUserId) });
@@ -132,7 +130,6 @@ router.post("/fantasy/sell", async (req, res) => {
     const identity = await authenticateRequest(req);
     const playerId = typeof req.body?.playerId === "string" ? req.body.playerId.trim() : "";
     if (!playerId) return res.status(400).json({ error: "Missing playerId." });
-
     const result = sellPlayerToMarket(identity.privyUserId, playerId);
     if (!result.ok) return res.status(400).json({ error: result.error });
     return res.json({ ...result, overview: getFantasyOverview(identity.privyUserId) });
@@ -157,7 +154,6 @@ router.put("/fantasy/lineup", async (req, res) => {
       : [];
     const captainId = typeof body.captainId === "string" ? body.captainId : "";
     const viceCaptainId = typeof body.viceCaptainId === "string" ? body.viceCaptainId : "";
-
     const result = updateManagerLineup(identity.privyUserId, {
       formation: formationRaw as FormationKey,
       startingIds,
@@ -179,11 +175,9 @@ router.post("/fantasy/orders", async (req, res) => {
     const playerId = typeof body.playerId === "string" ? body.playerId.trim() : "";
     const side = body.side === "ask" ? "ask" : body.side === "bid" ? "bid" : null;
     const price = Number(body.price);
-
     if (!playerId || !side || !Number.isFinite(price)) {
       return res.status(400).json({ error: "Provide valid playerId, side (bid/ask), and price." });
     }
-
     const result = createMarketOrder(identity.privyUserId, { playerId, side, price });
     if (!result.ok) return res.status(400).json({ error: result.error });
     return res.json({ ...result, overview: getFantasyOverview(identity.privyUserId) });
@@ -216,10 +210,6 @@ router.delete("/fantasy/orders/:id", async (req, res) => {
   }
 });
 
-/**
- * Admin-only gameweek simulation.
- * Requires x-admin-token (session) or x-admin-passcode header — not regular user auth.
- */
 router.post("/fantasy/simulate-gw", async (req, res) => {
   try {
     if (!verifyAdminRequest(req)) {
