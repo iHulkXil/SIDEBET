@@ -200,6 +200,10 @@ export interface ManagerSquadRecord {
   lastGwPoints: number;
   gwHistory: GameweekHistoryEntry[];
   trades: TradeRecord[];
+  /** True after optional $1 USD entry from SIDEBET balance. */
+  entryPaid?: boolean;
+  entryPaidAt?: string;
+  entryFeeUsd?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -228,6 +232,7 @@ export interface LeaderboardEntry {
   squadValue: number;
   bank: number;
   squadCount: number;
+  entryPaid?: boolean;
   isCurrentUser: boolean;
 }
 
