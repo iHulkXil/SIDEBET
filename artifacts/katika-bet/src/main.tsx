@@ -6,7 +6,10 @@
  */
 import './lib/polyfills';
 import './index.css';
+import { installBallF2PFetchIntercept } from './lib/ball-f2p-fetch';
 import { mountApp } from './bootstrap';
+
+installBallF2PFetchIntercept();
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
