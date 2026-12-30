@@ -19,21 +19,11 @@ import {
 import { usePrivy } from '@privy-io/react-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useUserAvatar } from '@/lib/avatar';
-import { useUserWalletBalance } from '@/lib/balance';
-import { useDepositSheet } from '@/lib/deposit-sheet';
 import { useSidebetAuth } from '@/lib/auth';
 import { useKyc } from '@/lib/kyc';
 import { pushNotification } from '@/lib/notifications';
-
-// Crypto Exchange Rates to $ USD
-const CRYPTO_RATES = {
-  SOL: 148.5,
-  ETH: 3233.0,
-  BTC: 91420.0,
-  USDT: 1.0,
-};
-
-type CryptoType = 'SOL' | 'ETH' | 'BTC' | 'USDT';
+import { useBallEconomy } from '@/hooks/use-ball-economy';
+import { BallGateModal } from '@/components/ball-gate-modal';
 
 type Ball = {
   id: number;
@@ -83,36 +73,32 @@ const BALL_COLORS: Record<number, string> = {
 
 export function PoolGamePage() {
   const [, setLocation] = useLocation();
-  const { authenticated, user, getAccessToken } = usePrivy();
+  const { authenticated, user } = usePrivy();
   const { openAuthModal } = useSidebetAuth();
-  const { openDepositSheet } = useDepositSheet();
-  const { balance, setBalance } = useUserWalletBalance();
+  const {
+    balls: dailyBalls,
+    countdownLabel,
+    consuming: consumingBall,
+    consumeBall,
+  } = useBallEconomy();
   const { recordGamePlay } = useKyc();
   const { toast } = useToast();
   const { avatarUrl } = useUserAvatar();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Wagering & Crypto Settings
-  const [selectedCrypto, setSelectedCrypto] = useState<CryptoType>('SOL');
-  const [stakeUsd, setStakeUsd] = useState<number>(5);
+  // Free-to-Play Daily Ball Match Settings
   const [gameMode, setGameMode] = useState<'pvp' | 'practice'>('pvp');
   const [matchStarted, setMatchStarted] = useState<boolean>(false);
-  const [lockingStake, setLockingStake] = useState<boolean>(false);
   const [matchWinner, setMatchWinner] = useState<string | null>(null);
+  const [showBallGate, setShowBallGate] = useState<boolean>(false);
 
   const matchSettledRef = useRef(false);
   const matchKeyRef = useRef(`pool-${Date.now()}`);
   const matchStartedRef = useRef(matchStarted);
   const gameModeRef = useRef(gameMode);
-  const prizeUsdRef = useRef(0);
-  const stakeUsdRef = useRef(stakeUsd);
-  const selectedCryptoRef = useRef(selectedCrypto);
-  const cryptoAmountRef = useRef('0');
 
   useEffect(() => { matchStartedRef.current = matchStarted; }, [matchStarted]);
   useEffect(() => { gameModeRef.current = gameMode; }, [gameMode]);
-  useEffect(() => { stakeUsdRef.current = stakeUsd; }, [stakeUsd]);
-  useEffect(() => { selectedCryptoRef.current = selectedCrypto; }, [selectedCrypto]);
 
   // Sound
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -185,18 +171,7 @@ export function PoolGamePage() {
     }
   }, [soundEnabled]);
 
-  // Crypto conversion calculations
-  const safeStakeUsd = Number.isFinite(stakeUsd) && stakeUsd > 0 ? stakeUsd : 0;
-  const cryptoAmount = (safeStakeUsd / CRYPTO_RATES[selectedCrypto]).toFixed(
-    selectedCrypto === 'BTC' ? 6 : selectedCrypto === 'ETH' ? 4 : 2
-  );
-  const prizeUsd = gameMode === 'pvp' ? safeStakeUsd * 2 * 0.96 : 0; // 4% rake in PvP
-  const prizeCrypto = (prizeUsd / CRYPTO_RATES[selectedCrypto]).toFixed(
-    selectedCrypto === 'BTC' ? 6 : selectedCrypto === 'ETH' ? 4 : 2
-  );
-
-  useEffect(() => { prizeUsdRef.current = prizeUsd; }, [prizeUsd]);
-  useEffect(() => { cryptoAmountRef.current = cryptoAmount; }, [cryptoAmount]);
+  // Ranked matches cost 1 daily ball (00:00–23:59:59 UTC); practice is free.
 
   // Initialize Billiard Balls in Rack
   const initBalls = useCallback((): Ball[] => {
@@ -283,17 +258,17 @@ export function PoolGamePage() {
     setFoulMessage(null);
   };
 
-  // Start Wager or Free Practice Match
+  // Start Ranked (1 daily ball) or Free Practice Match
   const handleStartMatch = async () => {
-    if (lockingStake) return;
+    if (consumingBall) return;
     if (gameMode === 'practice') {
       matchKeyRef.current = `pool-practice-${Date.now()}`;
       setMatchStarted(true);
       handleReset();
       void recordGamePlay('8-Ball Pool (Free Practice)');
       toast({
-        title: 'Free Practice Table Active',
-        description: 'Rack is ready! Play solo at $0 stake — eligible for Airtel 200MB game play.',
+        title: 'Practice Table Active',
+        description: 'Rack is ready! Practice freely with 0 balls spent.',
       });
       return;
     }
@@ -303,82 +278,33 @@ export function PoolGamePage() {
       return;
     }
 
-    if (safeStakeUsd <= 0) {
-      toast({
-        title: 'Invalid Stake',
-        description: 'Enter a stake amount greater than $0.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (balance < safeStakeUsd) {
-      openDepositSheet({
-        initialTab: 'deposit',
-        suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
-        reason: `Top up to enter $${safeStakeUsd} 8-Ball Pool table`,
-      });
-      return;
-    }
-
     const nextKey = `pool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setLockingStake(true);
-    try {
-      const token = await getAccessToken().catch(() => null);
-      if (!token) {
+    const result = await consumeBall('pool', nextKey);
+    if (!result.ok) {
+      if (result.needsAuth) {
         openAuthModal();
         return;
       }
-      const res = await fetch('/api/pvp/stake', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          matchKey: nextKey,
-          game: 'pool',
-          stakeUsd: safeStakeUsd,
-          cryptoType: selectedCrypto,
-          cryptoAmount: Number(cryptoAmount),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (typeof data?.balanceUsd === 'number') {
-          setBalance(data.balanceUsd, true);
-        }
-        toast({
-          title: 'Insufficient Balance',
-          description: data?.error || 'Top up your wallet to lock this PvP stake.',
-          variant: 'destructive',
-        });
+      if (result.depleted) {
+        setShowBallGate(true);
         return;
       }
-      if (typeof data?.balanceUsd === 'number') {
-        setBalance(data.balanceUsd, true);
-      } else {
-        setBalance(Math.max(0, balance - safeStakeUsd));
-      }
-      matchKeyRef.current = typeof data?.matchKey === 'string' ? data.matchKey : nextKey;
-    } catch {
       toast({
-        title: 'Stake Lock Failed',
-        description: 'Could not reach server to lock PvP stake.',
+        title: 'Could Not Enter Table',
+        description: result.error || 'Please try again.',
         variant: 'destructive',
       });
       return;
-    } finally {
-      setLockingStake(false);
     }
 
+    matchKeyRef.current = result.matchKey ?? nextKey;
     setMatchStarted(true);
     handleReset();
-    void recordGamePlay('8-Ball Pool');
+    void recordGamePlay('8-Ball Pool (Ranked)');
 
     toast({
-      title: 'PvP Match Started',
-      description: `Wagered ${cryptoAmount} ${selectedCrypto} ($${safeStakeUsd}). Match settles automatically when the 8-ball drops.`,
+      title: 'Ranked Match Started',
+      description: '1 daily ball used. Sink the 8-ball after clearing your group to win!',
     });
   };
 
@@ -485,64 +411,31 @@ export function PoolGamePage() {
 
               if (matchStartedRef.current && gameModeRef.current === 'pvp') {
                 const won = winner === 'You';
-                const settledPrize = prizeUsdRef.current;
-                const settledStake = stakeUsdRef.current;
-                const settledCrypto = selectedCryptoRef.current;
-                const settledCryptoAmt = Number(cryptoAmountRef.current) || 0;
                 const activeUserId = userIdRef.current;
 
                 if (won) {
-                  const currentBal = getWalletBalance(activeUserId);
-                  setWalletBalance(activeUserId, currentBal + settledPrize);
                   pushNotification({
                     id: `pvp-pool-win-${matchKeyRef.current}`,
-                    title: 'PvP 8-Ball Pool Settled: Won!',
-                    message: `+$${settledPrize.toFixed(2)} automatically credited to your dollar balance.`,
+                    title: 'Ranked 8-Ball Pool Won!',
+                    message: `You cleared the table and defeated ${opponent.name}.`,
                     type: 'win',
-                    href: '/my-bets',
+                    href: '/games/pool',
                     userId: activeUserId,
                   });
                   toast({
-                    title: 'VICTORY! Auto-Settled 🎱',
-                    description: `You won the match! +$${settledPrize.toFixed(2)} automatically credited to your balance.`,
+                    title: 'Victory!',
+                    description: `You sunk the 8-ball and beat ${opponent.name} in ranked play.`,
                   });
                 } else {
                   toast({
-                    title: 'Match Settled',
-                    description: `${opponent.name} sunk the 8-ball. PvP wager settled automatically.`,
+                    title: 'Match Complete',
+                    description: `${opponent.name} sunk the 8-ball. Practice freely or return at 00:00 UTC for your next ball.`,
                   });
                 }
-
-                // Persist automated settlement to backend ledger
-                void (async () => {
-                  try {
-                    const token = await getAccessToken();
-                    if (!token) return;
-                    await fetch('/api/pvp/auto-settle', {
-                      method: 'POST',
-                      headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`,
-                      },
-                      body: JSON.stringify({
-                        matchKey: matchKeyRef.current,
-                        game: 'pool',
-                        stakeUsd: settledStake,
-                        cryptoType: settledCrypto,
-                        cryptoAmount: settledCryptoAmt,
-                        won,
-                        payoutUsd: won ? settledPrize : 0,
-                        rakeUsd: Number((settledStake * 2 * 0.04).toFixed(2)),
-                      }),
-                    });
-                  } catch {
-                    // ignore
-                  }
-                })();
               } else if (matchStartedRef.current && gameModeRef.current === 'practice') {
                 toast({
-                  title: 'Practice Frame Complete 🎱',
-                  description: 'Nice shot! Switch to PvP Stake to compete for live payouts.',
+                  title: 'Practice Frame Complete',
+                  description: 'Nice shot! Switch to Ranked (1 Ball) when ready.',
                 });
               }
             } else {
@@ -857,14 +750,9 @@ export function PoolGamePage() {
             <ArrowLeft size={18} />
           </Link>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#4ADE80] font-bold">
-                PvP Billiards Floor
-              </span>
-              <span className="rounded-full bg-[#22C55E]/15 border border-[#22C55E]/30 px-2 py-0.5 text-[9px] font-mono font-bold text-[#4ADE80]">
-                MULTI-CHAIN CUSTODY
-              </span>
-            </div>
+            <p className="font-mono text-xs text-slate-400">
+              PvP Arena · Free-to-play · 1 ⚽ daily
+            </p>
             <h1 className="text-2xl font-extrabold font-display text-white">8-Ball Pool Arena</h1>
           </div>
         </div>
@@ -888,183 +776,98 @@ export function PoolGamePage() {
         </div>
       </div>
 
-      {/* Multi-Chain Crypto Wagering Selector */}
+      {/* Free-to-Play Daily Ball Match Setup */}
       {!matchStarted && (
-        <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-5 shadow-2xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-white/5 pb-3">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0E1318] p-5 shadow-xl space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-white/[0.06] pb-3">
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <Coins size={16} className="text-[#FACC15]" />
-                <span>Configure Multi-Chain PvP Stake</span>
+                <Swords size={16} className="text-[#22C55E]" />
+                <span>Choose Match Mode</span>
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Play on Solana, EVM (Base/Ethereum), Bitcoin, or USDT with automatic $ USD equivalent settlement.
+                Ranked 8-Ball Pool costs 1 free daily ball (00:00–23:59:59 UTC). Practice mode is always free.
               </p>
             </div>
 
-            {/* Mode & Currency Badges */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 bg-[#121820] p-1 rounded-2xl border border-white/5">
-                <button
-                  type="button"
-                  onClick={() => setGameMode('pvp')}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                    gameMode === 'pvp'
-                      ? 'bg-[#22C55E] text-black shadow-md shadow-[#22C55E]/20'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  PvP Stake
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGameMode('practice')}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                    gameMode === 'practice'
-                      ? 'bg-[#FACC15] text-black shadow-md shadow-[#FACC15]/20'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Free Practice ($0)
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5 bg-[#121820] p-1 rounded-2xl border border-white/5">
-                {(['SOL', 'ETH', 'BTC', 'USDT'] as const).map((curr) => {
-                  const isSelected = selectedCrypto === curr;
-                  return (
-                    <button
-                      key={curr}
-                      type="button"
-                      onClick={() => setSelectedCrypto(curr)}
-                      className={`rounded-xl px-3 py-1.5 text-xs font-mono font-bold transition-all ${
-                        isSelected
-                          ? 'bg-[#22C55E] text-black shadow-md shadow-[#22C55E]/20'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {curr}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="flex items-center gap-1 rounded-xl border border-white/[0.06] bg-[#121820] p-1 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setGameMode('pvp')}
+                className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                  gameMode === 'pvp'
+                    ? 'bg-[#22C55E] text-black'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Ranked (1 ⚽)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGameMode('practice')}
+                className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                  gameMode === 'practice'
+                    ? 'bg-white text-black'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Practice (Free)
+              </button>
             </div>
           </div>
 
           {gameMode === 'pvp' ? (
-            <>
-              {/* Quick Stake Preset Buttons */}
-              <div>
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-semibold text-slate-300">
-                    Choose Stake Tier <span className="font-mono text-slate-500">· Bal: ${balance.toFixed(2)}</span>
-                  </span>
-                  <span className="font-mono text-[#4ADE80] font-bold">
-                    {cryptoAmount} {selectedCrypto} <span className="text-slate-400 font-normal">(${stakeUsd})</span>
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {[2, 5, 10, 25, 50].map((amt) => {
-                    const isSelected = stakeUsd === amt;
-                    const eqCrypto = (amt / CRYPTO_RATES[selectedCrypto]).toFixed(
-                      selectedCrypto === 'BTC' ? 5 : selectedCrypto === 'ETH' ? 4 : 2
-                    );
-
-                    return (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => setStakeUsd(amt)}
-                        className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-all ${
-                          isSelected
-                            ? 'border-[#22C55E] bg-[#121B16] shadow-[0_0_15px_rgba(34,197,94,0.15)] ring-1 ring-[#22C55E]/40'
-                            : 'border-white/[0.08] bg-[#121820] hover:border-white/20'
-                        }`}
-                      >
-                        <span className="text-base font-extrabold font-mono text-white">${amt}</span>
-                        <span className="text-[10px] font-mono text-slate-400 mt-0.5">
-                          {eqCrypto} {selectedCrypto}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="relative mt-2.5">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-bold text-xs">$</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10000"
-                    value={stakeUsd || ''}
-                    onChange={(e) => setStakeUsd(Number(e.target.value))}
-                    placeholder="Or enter custom $ stake..."
-                    className="w-full rounded-2xl border border-white/10 bg-[#080C0F] py-2.5 pl-8 pr-4 text-xs font-mono text-white placeholder:text-slate-500 focus:border-[#22C55E] focus:outline-none"
-                  />
-                </div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="space-y-1 text-xs">
+                <p className="font-mono text-slate-300 tabular-nums">
+                  Daily pass:{' '}
+                  <strong className={dailyBalls >= 1 ? 'text-[#4ADE80]' : 'text-amber-300'}>
+                    {authenticated ? `${dailyBalls}/1 ⚽ ready` : 'Sign in to claim'}
+                  </strong>{' '}
+                  · bursts in {countdownLabel} UTC
+                </p>
+                <p className="text-slate-400">
+                  No real-money stakes or wallet debits. Play strictly on your daily ⚽ pass.
+                </p>
               </div>
 
-              {balance < safeStakeUsd && safeStakeUsd > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs">
-                  <span className="text-amber-100">
-                    Need <strong className="font-mono text-white">${safeStakeUsd.toFixed(2)}</strong> · you have{' '}
-                    <strong className="font-mono text-white">${balance.toFixed(2)}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openDepositSheet({
-                        initialTab: 'deposit',
-                        suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
-                        reason: `Top up to play $${safeStakeUsd} 8-Ball Pool`,
-                      })
-                    }
-                    className="rounded-xl bg-[#22C55E] hover:bg-[#16A34A] px-3 py-1.5 text-[11px] font-extrabold text-black whitespace-nowrap shrink-0"
-                  >
-                    Instant Top Up (+${Math.max(1, Number((safeStakeUsd - balance).toFixed(2))).toFixed(2)})
-                  </button>
-                </div>
-              )}
-
-              {/* Pot summary and Match initiation */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2">
-                <div className="flex items-center gap-3">
-                  <div className="rounded-2xl border border-white/5 bg-[#121820] px-4 py-2">
-                    <span className="text-[10px] text-slate-400 uppercase font-mono block">Winner Prize Pot</span>
-                    <span className="text-base font-extrabold font-mono text-[#FACC15]">
-                      ${prizeUsd.toFixed(2)} <span className="text-xs text-slate-400">({prizeCrypto} {selectedCrypto})</span>
-                    </span>
-                  </div>
-                  <span className="text-[11px] text-slate-500 font-mono">4% protocol rake on payout</span>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={lockingStake}
-                  onClick={() => void handleStartMatch()}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#22C55E] hover:bg-[#16A34A] px-6 py-3.5 text-xs font-extrabold text-black shadow-[0_0_20px_rgba(34,197,94,0.3)] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
-                >
-                  <Swords size={16} />
-                  <span>{lockingStake ? 'Locking Stake...' : `Enter Table & Stake ${cryptoAmount} ${selectedCrypto}`}</span>
-                </button>
-              </div>
-            </>
+              <button
+                type="button"
+                disabled={consumingBall}
+                onClick={() => void handleStartMatch()}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-xs font-bold transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 ${
+                  authenticated && dailyBalls < 1
+                    ? 'border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                    : 'bg-[#22C55E] hover:bg-[#16A34A] text-black'
+                }`}
+              >
+                <Swords size={15} />
+                <span>
+                  {consumingBall
+                    ? 'Entering...'
+                    : !authenticated
+                    ? 'Sign in to Play (1 ⚽)'
+                    : dailyBalls >= 1
+                    ? 'Enter (1 ⚽)'
+                    : 'Need ⚽'}
+                </span>
+              </button>
+            </div>
           ) : (
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-[#FACC15]/25 bg-[#17160F] p-4">
-              <div>
-                <p className="text-xs font-bold text-[#FACC15]">Free Practice Mode ($0 Stake)</p>
-                <p className="text-[11px] text-slate-300 mt-0.5">
-                  Practice cue shots with zero balance required. Counts toward your Airtel 200MB Data Bonus play requirement!
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="space-y-1 text-xs">
+                <p className="font-semibold text-white">Practice Mode (0 ⚽)</p>
+                <p className="text-slate-400">
+                  Warm up cue shots and bank angles with unlimited free racks.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={handleStartMatch}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#FACC15] hover:bg-[#eab308] px-6 py-3 text-xs font-extrabold text-black shadow-lg transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
+                onClick={() => void handleStartMatch()}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white hover:bg-slate-200 px-6 py-2.5 text-xs font-bold text-black transition-colors whitespace-nowrap shrink-0"
               >
-                <Play size={15} className="fill-current" />
-                <span>Start Free Practice</span>
+                <Play size={14} className="fill-current" />
+                <span>Start Practice</span>
               </button>
             </div>
           )}
@@ -1114,14 +917,14 @@ export function PoolGamePage() {
             </div>
           </div>
 
-          {/* Table Center Pot Stats */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-3 text-center">
-            <div className="text-[10px] font-mono text-slate-400 uppercase">Match Pot</div>
-            <div className="text-lg font-black font-mono text-[#FACC15] tabular-nums">
-              ${prizeUsd.toFixed(2)}
+          {/* Table Center Match Mode */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0E1318] p-3 text-center">
+            <div className="text-[10px] font-mono text-slate-400">Mode</div>
+            <div className="text-base font-extrabold font-mono text-[#4ADE80]">
+              {gameMode === 'pvp' ? 'Ranked · 1 ⚽' : 'Practice'}
             </div>
-            <div className="text-[10px] font-mono text-[#4ADE80]">
-              {prizeCrypto} {selectedCrypto}
+            <div className="text-[10px] font-mono text-slate-400">
+              Free-to-play
             </div>
           </div>
 
@@ -1193,17 +996,11 @@ export function PoolGamePage() {
                 {matchWinner === 'You' ? 'VICTORY!' : 'MATCH CONCLUDED'}
               </h3>
               <p className="mt-1 text-sm text-slate-300">
-                {matchWinner === 'You' ? (
-                  <>
-                    You pocketed the 8-ball and secured the pot of{' '}
-                    <strong className="text-[#4ADE80] font-mono">
-                      ${prizeUsd.toFixed(2)} ({prizeCrypto} {selectedCrypto})
-                    </strong>
-                    !
-                  </>
-                ) : (
-                  `${matchWinner} sunk the 8-ball.`
-                )}
+                {matchWinner === 'You'
+                  ? gameMode === 'pvp'
+                    ? `You pocketed the 8-ball and defeated ${opponent.name} in ranked play.`
+                    : 'Great break — you cleared the practice table.'
+                  : `${matchWinner} sunk the 8-ball.`}
               </p>
 
               <div className="mt-6 flex gap-3">
@@ -1264,22 +1061,34 @@ export function PoolGamePage() {
         </div>
       </div>
 
-      {/* Rules & Game Instructions */}
-      <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-5 shadow-lg space-y-2 text-xs text-slate-400">
+      {/* Rules */}
+      <div className="rounded-2xl border border-white/[0.08] bg-[#0E1318] p-5 space-y-2 text-xs text-slate-400">
         <div className="flex items-center gap-2 font-bold text-white text-sm">
           <ShieldCheck size={16} className="text-[#4ADE80]" />
-          <span>Billiard Rules & Onchain Settlement</span>
+          <span>8-Ball Pool Rules</span>
         </div>
         <p>
-          1. Break: strike the cue ball into the rack. Sinking the first ball claims either <strong>Solids (1-7)</strong> or <strong>Stripes (9-15)</strong>.
+          1. Break: strike the cue ball into the rack. Sinking the first ball claims either <strong>Solids (1–7)</strong> or <strong>Stripes (9–15)</strong>.
         </p>
         <p>
-          2. Clear all 7 balls of your assigned group before sinking the <strong>Black 8-Ball</strong>. Sinking the 8-ball prematurely results in a loss.
+          2. Clear all 7 balls of your assigned group before sinking the <strong>Black 8-Ball</strong>. Sinking the 8-ball prematurely forfeits the rack.
         </p>
         <p>
-          3. Multi-chain payouts: Winner receives the entire match pot minus 4% protocol rake credited instantly to your in-app cash balance for on-chain withdrawal.
+          3. Free-to-play pass: Ranked tables use 1 daily ⚽ (00:00–23:59:59 UTC). Practice mode is unlimited and costs 0 balls.
         </p>
       </div>
+
+      <BallGateModal
+        isOpen={showBallGate}
+        onClose={() => setShowBallGate(false)}
+        gameTitle="ranked 8-Ball Pool"
+        onPractice={() => {
+          setGameMode('practice');
+          matchKeyRef.current = `pool-practice-${Date.now()}`;
+          setMatchStarted(true);
+          handleReset();
+        }}
+      />
     </div>
   );
 }

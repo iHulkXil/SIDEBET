@@ -5,7 +5,7 @@ import {
   ArrowUpRight,
   Edit3,
   Loader2,
-  Play,
+  Lock,
   RefreshCw,
   Search,
   Sparkles,
@@ -67,6 +67,9 @@ export function FantasyFootballPage() {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [editingClub, setEditingClub] = useState(false);
   const [clubDraft, setClubDraft] = useState('');
+  const [showAdminSim, setShowAdminSim] = useState(false);
+  const [adminPasscode, setAdminPasscode] = useState('');
+  const [adminSimError, setAdminSimError] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
     setError(null);
@@ -316,12 +319,19 @@ export function FantasyFootballPage() {
   };
 
   const handleSimulateGw = async () => {
-    const token = await requireToken();
-    if (!token) return;
+    const passcode = adminPasscode.trim();
+    if (!passcode) {
+      setAdminSimError('Enter the admin passcode to simulate the gameweek.');
+      return;
+    }
+    setAdminSimError(null);
     setSimulating(true);
     try {
-      const res = await fantasyApi.simulateGameweek(token);
+      const token = authenticated ? await getAccessToken().catch(() => null) : null;
+      const res = await fantasyApi.simulateGameweek({ token, adminPasscode: passcode });
       setOverview(res.overview);
+      setShowAdminSim(false);
+      setAdminPasscode('');
       const myPts = res.overview.squad?.lastGwPoints ?? 0;
       toast({
         title: `Gameweek ${res.result.gameweek} Complete`,
@@ -329,11 +339,8 @@ export function FantasyFootballPage() {
       });
       setTab('fixtures');
     } catch (err) {
-      toast({
-        title: 'Simulation Failed',
-        description: err instanceof Error ? err.message : 'Could not simulate gameweek.',
-        variant: 'destructive',
-      });
+      const msg = err instanceof Error ? err.message : 'Admin authorization failed.';
+      setAdminSimError(msg);
     } finally {
       setSimulating(false);
     }
@@ -409,21 +416,26 @@ export function FantasyFootballPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              disabled={simulating}
-              onClick={handleSimulateGw}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#22C55E] px-5 py-2.5 text-xs font-bold text-black hover:bg-[#16A34A] transition-colors disabled:opacity-60 whitespace-nowrap"
-            >
-              {simulating ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-              <span>Simulate GW {overview.currentGameweek}</span>
-            </button>
+            <span className="inline-flex items-center rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300 whitespace-nowrap">
+              {overview.entry?.label ?? 'Free Entry'} ($0)
+            </span>
             <button
               type="button"
               onClick={() => setTab('market')}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-[#0D141B]/85 px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#15202B] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#22C55E] px-4 py-2.5 text-xs font-bold text-black hover:bg-[#16A34A] transition-colors whitespace-nowrap"
             >
               <span>Transfer Market</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAdminSimError(null);
+                setShowAdminSim(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#0D141B]/85 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:bg-[#15202B] hover:text-white transition-colors whitespace-nowrap"
+            >
+              <Lock size={13} />
+              <span>Admin Sim</span>
             </button>
           </div>
         </div>
@@ -1118,6 +1130,97 @@ export function FantasyFootballPage() {
           onFillOrder={handleFillOrder}
           onCancelOrder={handleCancelOrder}
         />
+      )}
+
+      {/* Admin Gameweek Simulation Modal */}
+      {showAdminSim && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-sim-title"
+          onClick={() => {
+            if (!simulating) setShowAdminSim(false);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#0D1318] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="admin-sim-title" className="text-base font-bold text-white flex items-center gap-2">
+                  <Lock size={16} className="text-emerald-400" />
+                  Admin Gameweek Simulation
+                </h2>
+                <p className="mt-1 text-xs text-slate-400 leading-relaxed">
+                  Gameweek simulation is restricted to admins. Enter the admin passcode to settle GW {overview.currentGameweek} fixtures and advance prices.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                disabled={simulating}
+                onClick={() => setShowAdminSim(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form
+              className="mt-5 space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSimulateGw();
+              }}
+            >
+              <div>
+                <label htmlFor="admin-sim-passcode" className="block text-xs font-medium text-slate-300">
+                  Admin Passcode
+                </label>
+                <input
+                  id="admin-sim-passcode"
+                  type="password"
+                  autoComplete="off"
+                  value={adminPasscode}
+                  onChange={(e) => {
+                    setAdminPasscode(e.target.value);
+                    if (adminSimError) setAdminSimError(null);
+                  }}
+                  placeholder="Enter admin passcode"
+                  disabled={simulating}
+                  className="mt-1.5 w-full rounded-xl border border-white/[0.12] bg-[#070B0E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none disabled:opacity-60"
+                />
+              </div>
+
+              {adminSimError && (
+                <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                  {adminSimError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={simulating}
+                  onClick={() => setShowAdminSim(false)}
+                  className="rounded-xl border border-white/[0.12] px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={simulating}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#22C55E] px-4 py-2 text-xs font-bold text-black hover:bg-[#16A34A] transition-colors disabled:opacity-60"
+                >
+                  {simulating && <Loader2 size={14} className="animate-spin" />}
+                  <span>Simulate GW {overview.currentGameweek}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

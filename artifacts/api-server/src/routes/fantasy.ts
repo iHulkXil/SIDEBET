@@ -6,7 +6,6 @@ import {
   extractAccessToken,
   verifyAccessToken,
 } from "../lib/privy-auth";
-import { verifyAdminRequest } from "../lib/admin-auth";
 import {
   autoFillManagerSquad,
   buyPlayerFromMarket,
@@ -22,7 +21,8 @@ import {
   updateManagerLineup,
 } from "../lib/fantasy-engine";
 import { VALID_FORMATIONS } from "../lib/fantasy-data";
-import { payFantasyEntry } from "../lib/fantasy-entry";
+import { verifyAdminRequest } from "../lib/admin-auth";
+import { FANTASY_ENTRY } from "../lib/fantasy-entry";
 import type { FormationKey } from "../lib/fantasy-types";
 
 const router: IRouter = Router();
@@ -49,7 +49,11 @@ router.get("/fantasy/overview", async (req, res) => {
   try {
     const userId = await getOptionalUserId(req);
     const data = getFantasyOverview(userId);
-    return res.json(data);
+    return res.json({
+      ...data,
+      entryFee: FANTASY_ENTRY.fee,
+      entry: FANTASY_ENTRY,
+    });
   } catch (err) {
     console.error("Failed to load fantasy overview:", err);
     return res.status(500).json({ error: "Could not load fantasy game data." });
@@ -90,17 +94,6 @@ router.post("/fantasy/club", async (req, res) => {
   }
 });
 
-router.post("/fantasy/enter", async (req, res) => {
-  try {
-    const identity = await authenticateRequest(req);
-    const result = payFantasyEntry(identity.privyUserId);
-    if (!result.ok) return res.status(400).json({ error: result.error });
-    return res.json({ ...result, overview: getFantasyOverview(identity.privyUserId) });
-  } catch (error) {
-    return handleAuthError(error, res, "Could not process fantasy entry fee.");
-  }
-});
-
 router.post("/fantasy/auto-fill", async (req, res) => {
   try {
     const identity = await authenticateRequest(req);
@@ -117,6 +110,7 @@ router.post("/fantasy/buy", async (req, res) => {
     const identity = await authenticateRequest(req);
     const playerId = typeof req.body?.playerId === "string" ? req.body.playerId.trim() : "";
     if (!playerId) return res.status(400).json({ error: "Missing playerId." });
+
     const result = buyPlayerFromMarket(identity.privyUserId, playerId);
     if (!result.ok) return res.status(400).json({ error: result.error });
     return res.json({ ...result, overview: getFantasyOverview(identity.privyUserId) });
@@ -130,6 +124,7 @@ router.post("/fantasy/sell", async (req, res) => {
     const identity = await authenticateRequest(req);
     const playerId = typeof req.body?.playerId === "string" ? req.body.playerId.trim() : "";
     if (!playerId) return res.status(400).json({ error: "Missing playerId." });
+
     const result = sellPlayerToMarket(identity.privyUserId, playerId);
     if (!result.ok) return res.status(400).json({ error: result.error });
     return res.json({ ...result, overview: getFantasyOverview(identity.privyUserId) });
@@ -154,6 +149,7 @@ router.put("/fantasy/lineup", async (req, res) => {
       : [];
     const captainId = typeof body.captainId === "string" ? body.captainId : "";
     const viceCaptainId = typeof body.viceCaptainId === "string" ? body.viceCaptainId : "";
+
     const result = updateManagerLineup(identity.privyUserId, {
       formation: formationRaw as FormationKey,
       startingIds,
@@ -175,9 +171,11 @@ router.post("/fantasy/orders", async (req, res) => {
     const playerId = typeof body.playerId === "string" ? body.playerId.trim() : "";
     const side = body.side === "ask" ? "ask" : body.side === "bid" ? "bid" : null;
     const price = Number(body.price);
+
     if (!playerId || !side || !Number.isFinite(price)) {
       return res.status(400).json({ error: "Provide valid playerId, side (bid/ask), and price." });
     }
+
     const result = createMarketOrder(identity.privyUserId, { playerId, side, price });
     if (!result.ok) return res.status(400).json({ error: result.error });
     return res.json({ ...result, overview: getFantasyOverview(identity.privyUserId) });
@@ -213,8 +211,9 @@ router.delete("/fantasy/orders/:id", async (req, res) => {
 router.post("/fantasy/simulate-gw", async (req, res) => {
   try {
     if (!verifyAdminRequest(req)) {
-      return res.status(403).json({
-        error: "Admin only. Provide x-admin-token or x-admin-passcode to simulate a gameweek.",
+      return res.status(401).json({
+        error: "Admin authorization required to simulate a gameweek.",
+        code: "ADMIN_REQUIRED",
       });
     }
     const userId = await getOptionalUserId(req);
@@ -223,11 +222,14 @@ router.post("/fantasy/simulate-gw", async (req, res) => {
       ok: true,
       result: sim.result,
       nextGameweek: sim.nextGameweek,
-      overview: getFantasyOverview(userId),
+      overview: {
+        ...getFantasyOverview(userId ?? undefined),
+        entryFee: FANTASY_ENTRY.fee,
+        entry: FANTASY_ENTRY,
+      },
     });
   } catch (error) {
-    console.error("Could not simulate gameweek:", error);
-    return res.status(500).json({ error: "Could not simulate gameweek." });
+    return handleAuthError(error, res, "Could not simulate gameweek.");
   }
 });
 

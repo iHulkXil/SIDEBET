@@ -1,105 +1,80 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Link, useLocation } from 'wouter';
+import { Link } from 'wouter';
 import {
-  RotateCcw,
   Volume2,
   VolumeX,
   ArrowLeft,
-  Coins,
-  ShieldCheck,
-  Sparkles,
-  Zap,
-  CheckCircle2,
   Trophy,
   Users,
   Clock,
-  Flame,
-  ArrowUpRight,
-  TrendingUp,
-  CircleDollarSign,
-  AlertCircle,
+  Zap,
+  Play,
 } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
 import { useToast } from '@/hooks/use-toast';
-import { useUserAvatar } from '@/lib/avatar';
-import { useUserWalletBalance } from '@/lib/balance';
-import { useDepositSheet } from '@/lib/deposit-sheet';
 import { useSidebetAuth } from '@/lib/auth';
 import { useKyc } from '@/lib/kyc';
 import { pushNotification } from '@/lib/notifications';
-
-// Multi-crypto rates to USD
-const CRYPTO_RATES: Record<string, number> = {
-  SOL: 148.5,
-  ETH: 3233.0,
-  BTC: 91420.0,
-  USDT: 1.0,
-};
-
-type CryptoType = 'SOL' | 'ETH' | 'BTC' | 'USDT';
+import { useBallEconomy } from '@/hooks/use-ball-economy';
+import { BallGateModal } from '@/components/ball-gate-modal';
 
 export type PotPlayer = {
   id: string;
   name: string;
-  avatar: string;
   color: string;
-  stakeUsd: number;
-  cryptoType: CryptoType;
-  cryptoAmount: number;
+  balls: number;
   isUser?: boolean;
 };
 
 type RoundHistory = {
   roundId: number;
   winnerName: string;
-  winnerAvatar: string;
   winnerColor: string;
-  potUsd: number;
+  playerCount: number;
   winnerShare: number;
   timeAgo: string;
 };
 
-const BOT_PLAYERS: Omit<PotPlayer, 'stakeUsd' | 'cryptoAmount'>[] = [
-  { id: 'bot-1', name: 'Chinedu (SOL Whale)', avatar: '/assets/images/avatar_crypto_trader_1794496493828.jpg', color: '#22C55E', cryptoType: 'SOL' },
-  { id: 'bot-2', name: 'Adaeze (Top Bull)', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop', color: '#FACC15', cryptoType: 'ETH' },
-  { id: 'bot-3', name: 'Kofi Alpha', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop', color: '#EC4899', cryptoType: 'SOL' },
-  { id: 'bot-4', name: 'Fatima Market Maker', avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=100&h=100&fit=crop', color: '#06B6D4', cryptoType: 'USDT' },
-  { id: 'bot-5', name: 'SatoshiPrime', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop', color: '#8B5CF6', cryptoType: 'BTC' },
-  { id: 'bot-6', name: 'Zainab Degen', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop', color: '#F97316', cryptoType: 'SOL' },
+const BOT_PLAYERS: Omit<PotPlayer, 'balls'>[] = [
+  { id: 'bot-1', name: 'Chinedu', color: '#22C55E' },
+  { id: 'bot-2', name: 'Adaeze', color: '#FACC15' },
+  { id: 'bot-3', name: 'Kofi', color: '#EC4899' },
+  { id: 'bot-4', name: 'Fatima', color: '#38BDF8' },
+  { id: 'bot-5', name: 'Tunde', color: '#A78BFA' },
+  { id: 'bot-6', name: 'Zainab', color: '#FB923C' },
 ];
 
-const CYCLE_DURATION_MS = 180 * 1000; // 3 minutes cycle
-const SPIN_DURATION_MS = 9000; // 9 seconds spin
-const CELEBRATE_DURATION_MS = 6000; // 6 seconds win celebration
+const CYCLE_DURATION_MS = 180 * 1000;
+const SPIN_DURATION_MS = 9000;
+const CELEBRATE_DURATION_MS = 6000;
 
 export function PotWheelGamePage() {
-  const [, setLocation] = useLocation();
-  const { authenticated, user, getAccessToken } = usePrivy();
+  const { authenticated, user } = usePrivy();
   const { openAuthModal } = useSidebetAuth();
-  const { openDepositSheet } = useDepositSheet();
   const { toast } = useToast();
-  const { avatarUrl } = useUserAvatar();
   const { recordGamePlay } = useKyc();
+  const {
+    balls: dailyBalls,
+    countdownLabel,
+    consuming: consumingBall,
+    consumeBall,
+  } = useBallEconomy();
+
   const settledRoundRef = useRef<number | null>(null);
-  const wheelEscrowKeysRef = useRef<string[]>([]);
 
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [selectedCrypto, setSelectedCrypto] = useState<CryptoType>('SOL');
-  const [stakeInput, setStakeInput] = useState<number>(5);
-  const [lockingStake, setLockingStake] = useState<boolean>(false);
-  const { balance: walletBalance, setBalance: setWalletBalance } = useUserWalletBalance();
+  const [entryMode, setEntryMode] = useState<'ranked' | 'practice'>('ranked');
+  const [showBallGate, setShowBallGate] = useState(false);
 
-  // Cycle state
   const [now, setNow] = useState<number>(Date.now());
   const [players, setPlayers] = useState<PotPlayer[]>([]);
   const [phase, setPhase] = useState<'BETTING' | 'SPINNING' | 'CELEBRATING'>('BETTING');
   const [winner, setWinner] = useState<PotPlayer | null>(null);
-  const [winningAngle, setWinningAngle] = useState<number>(0);
   const [currentWheelRotation, setCurrentWheelRotation] = useState<number>(0);
   const [history, setHistory] = useState<RoundHistory[]>([
-    { roundId: 1042, winnerName: 'Adaeze (Top Bull)', winnerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop', winnerColor: '#FACC15', potUsd: 740, winnerShare: 38.5, timeAgo: '3m ago' },
-    { roundId: 1041, winnerName: 'Chinedu (SOL Whale)', winnerAvatar: '/assets/images/avatar_crypto_trader_1794496493828.jpg', winnerColor: '#22C55E', potUsd: 1250, winnerShare: 52.0, timeAgo: '6m ago' },
-    { roundId: 1040, winnerName: 'Kofi Alpha', winnerAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop', winnerColor: '#EC4899', potUsd: 490, winnerShare: 18.2, timeAgo: '9m ago' },
+    { roundId: 1042, winnerName: 'Adaeze', winnerColor: '#FACC15', playerCount: 4, winnerShare: 25.0, timeAgo: '3m ago' },
+    { roundId: 1041, winnerName: 'Chinedu', winnerColor: '#22C55E', playerCount: 4, winnerShare: 25.0, timeAgo: '6m ago' },
+    { roundId: 1040, winnerName: 'Kofi', winnerColor: '#EC4899', playerCount: 3, winnerShare: 33.3, timeAgo: '9m ago' },
   ]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -110,13 +85,11 @@ export function PotWheelGamePage() {
   const lastTickSliceIndexRef = useRef<number>(-1);
   const animationFrameRef = useRef<number | null>(null);
 
-  // Synchronized round calculation
   const currentRoundId = Math.floor(now / CYCLE_DURATION_MS);
   const cycleElapsed = now % CYCLE_DURATION_MS;
   const bettingDuration = CYCLE_DURATION_MS - SPIN_DURATION_MS - CELEBRATE_DURATION_MS;
   const timeRemainingMs = Math.max(0, bettingDuration - cycleElapsed);
 
-  // Initialize sound
   const playWheelTick = useCallback(() => {
     if (!soundEnabled) return;
     try {
@@ -125,16 +98,13 @@ export function PotWheelGamePage() {
       }
       const ctx = audioCtxRef.current;
       if (ctx.state === 'suspended') void ctx.resume();
-
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(600, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(150, ctx.currentTime + 0.04);
-
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
-
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
@@ -150,17 +120,13 @@ export function PotWheelGamePage() {
       }
       const ctx = audioCtxRef.current;
       if (ctx.state === 'suspended') void ctx.resume();
-
-      const notes = [440, 554.37, 659.25, 880];
-      notes.forEach((freq, idx) => {
+      [440, 554.37, 659.25, 880].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.1);
-
-        gain.gain.setValueAtTime(0.25, ctx.currentTime + idx * 0.1);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime + idx * 0.1);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.1 + 0.4);
-
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(ctx.currentTime + idx * 0.1);
@@ -169,104 +135,55 @@ export function PotWheelGamePage() {
     } catch {}
   }, [soundEnabled]);
 
-  // Seed default round participants
+  // Equal 1-ball entries for each round participant
   useEffect(() => {
-    const roundSeed = currentRoundId % 1000;
+    const startIdx = currentRoundId % 3;
     const initialPlayers: PotPlayer[] = [
-      {
-        ...BOT_PLAYERS[0],
-        stakeUsd: 120 + (roundSeed % 40),
-        cryptoAmount: Number(((120 + (roundSeed % 40)) / CRYPTO_RATES.SOL).toFixed(3)),
-      },
-      {
-        ...BOT_PLAYERS[1],
-        stakeUsd: 85 + (roundSeed % 25),
-        cryptoAmount: Number(((85 + (roundSeed % 25)) / CRYPTO_RATES.ETH).toFixed(4)),
-      },
-      {
-        ...BOT_PLAYERS[2],
-        stakeUsd: 45 + (roundSeed % 30),
-        cryptoAmount: Number(((45 + (roundSeed % 30)) / CRYPTO_RATES.SOL).toFixed(3)),
-      },
+      { ...BOT_PLAYERS[startIdx], balls: 1 },
+      { ...BOT_PLAYERS[(startIdx + 1) % BOT_PLAYERS.length], balls: 1 },
+      { ...BOT_PLAYERS[(startIdx + 2) % BOT_PLAYERS.length], balls: 1 },
     ];
-
     setPlayers(initialPlayers);
     setWinner(null);
     setPhase('BETTING');
     setCurrentWheelRotation(0);
   }, [currentRoundId]);
 
-  // Master clock ticker
   useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 100);
-    return () => clearInterval(timer);
+    const timer = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(timer);
   }, []);
 
-  // Total Pot calculation
-  const totalPotUsd = useMemo(() => {
-    return players.reduce((sum, p) => sum + p.stakeUsd, 0);
+  const totalBallsInPot = players.length;
+
+  const playerShares = useMemo(() => {
+    if (players.length === 0) return [];
+    const equalFraction = 1 / players.length;
+    const equalPct = equalFraction * 100;
+    const angleSpan = equalFraction * 360;
+    return players.map((p, idx) => ({
+      ...p,
+      shareFraction: equalFraction,
+      sharePct: equalPct,
+      startAngle: idx * angleSpan,
+      endAngle: (idx + 1) * angleSpan,
+    }));
   }, [players]);
 
-  const rakeUsd = totalPotUsd * 0.04;
-  const netPrizeUsd = totalPotUsd * 0.96;
-
-  // Compute shares for each player
-  const playerShares = useMemo(() => {
-    if (totalPotUsd === 0) return [];
-    let currentDeg = 0;
-
-    return players.map((p) => {
-      const shareFraction = p.stakeUsd / totalPotUsd;
-      const sharePct = shareFraction * 100;
-      const angleSpan = shareFraction * 360;
-      const startAngle = currentDeg;
-      const endAngle = currentDeg + angleSpan;
-      currentDeg = endAngle;
-
-      return {
-        ...p,
-        shareFraction,
-        sharePct,
-        startAngle,
-        endAngle,
-      };
-    });
-  }, [players, totalPotUsd]);
-
-  // Manage Cycle Phases (Betting -> Spin -> Winner Celebration)
   useEffect(() => {
     if (cycleElapsed >= bettingDuration && cycleElapsed < bettingDuration + SPIN_DURATION_MS) {
       if (phase !== 'SPINNING') {
-        // Start Spin!
         setPhase('SPINNING');
-
-        // Pick deterministic or random winning player based on pot weights
         if (playerShares.length > 0) {
-          const rand = Math.random();
-          let accum = 0;
-          let chosenPlayer = playerShares[0];
-
-          for (const p of playerShares) {
-            accum += p.shareFraction;
-            if (rand <= accum) {
-              chosenPlayer = p;
-              break;
-            }
-          }
-
+          const chosenIdx = Math.floor(Math.random() * playerShares.length);
+          const chosenPlayer = playerShares[chosenIdx];
           setWinner(chosenPlayer);
 
-          // Calculate angle so needle at top (270° or -90°) lands inside chosen slice
-          // Needle points at 270 deg.
           const midSliceAngle = (chosenPlayer.startAngle + chosenPlayer.endAngle) / 2;
           const targetAngle = (270 - midSliceAngle + 360) % 360;
-          const totalSpins = 360 * 6; // 6 full revolutions
-          const finalRotation = totalSpins + targetAngle;
-
+          const totalSpins = 360 * 6;
           spinStartAngleRef.current = currentWheelRotation % 360;
-          targetRotationRef.current = finalRotation;
+          targetRotationRef.current = totalSpins + targetAngle;
           spinStartTimeRef.current = Date.now();
         }
       }
@@ -277,130 +194,78 @@ export function PotWheelGamePage() {
 
         if (winner && settledRoundRef.current !== currentRoundId) {
           settledRoundRef.current = currentRoundId;
-          const userEntry = players.find((p) => p.isUser);
-
-          // If current user is winner, automatically credit balance & notify
           if (winner.isUser) {
-            const wonAmount = netPrizeUsd;
-            const newBal = walletBalance + wonAmount;
-            setWalletBalance(newBal);
-
             pushNotification({
               id: `pvp-wheel-win-${currentRoundId}`,
-              title: 'Wheel of Fortune Auto-Settled: Won!',
-              message: `+$${wonAmount.toFixed(2)} automatically credited from Round #${currentRoundId}.`,
+              title: 'Wheel of Fortune Winner!',
+              message: `You won bragging rights in Round #${currentRoundId} (${totalBallsInPot} players).`,
               type: 'win',
-              href: '/my-bets',
+              href: '/games/wheel',
               userId: user?.id,
             });
-
             toast({
-              title: '🎉 YOU WON THE POT! Auto-Settled',
-              description: `+$${wonAmount.toFixed(2)} automatically credited to your wallet balance.`,
+              title: 'Round Winner!',
+              description: `You took Round #${currentRoundId} on the equal 1-ball wheel!`,
             });
           }
 
-          if (userEntry) {
-            const keysToSettle =
-              wheelEscrowKeysRef.current.length > 0
-                ? [...wheelEscrowKeysRef.current]
-                : [`wheel-${currentRoundId}`];
-            wheelEscrowKeysRef.current = [];
-
-            void (async () => {
-              try {
-                const token = await getAccessToken();
-                if (!token) return;
-                for (let idx = 0; idx < keysToSettle.length; idx++) {
-                  const res = await fetch('/api/pvp/auto-settle', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({
-                      matchKey: keysToSettle[idx],
-                      game: 'wheel',
-                      stakeUsd: userEntry.stakeUsd,
-                      cryptoType: userEntry.cryptoType,
-                      cryptoAmount: userEntry.cryptoAmount,
-                      won: Boolean(winner.isUser) && idx === 0,
-                      payoutUsd: winner.isUser && idx === 0 ? Number(netPrizeUsd.toFixed(2)) : 0,
-                      rakeUsd: idx === 0 ? Number(rakeUsd.toFixed(2)) : 0,
-                    }),
-                  });
-                  const data = await res.json().catch(() => null);
-                  if (res.ok && typeof data?.balanceUsd === 'number') {
-                    setWalletBalance(data.balanceUsd, true);
-                  }
-                }
-              } catch {
-                // ignore
-              }
-            })();
-          }
-
-          // Add to recent history
           setHistory((prev) => [
             {
               roundId: currentRoundId,
               winnerName: winner.name,
-              winnerAvatar: winner.avatar,
               winnerColor: winner.color,
-              potUsd: Math.round(totalPotUsd),
-              winnerShare: Number((winner.stakeUsd / totalPotUsd * 100).toFixed(1)),
+              playerCount: totalBallsInPot,
+              winnerShare: Number((100 / Math.max(1, totalBallsInPot)).toFixed(1)),
               timeAgo: 'Just now',
             },
             ...prev.slice(0, 4),
           ]);
         }
       }
-    } else {
-      if (phase !== 'BETTING') {
-        setPhase('BETTING');
-        setWinner(null);
-      }
+    } else if (phase !== 'BETTING') {
+      setPhase('BETTING');
+      setWinner(null);
     }
-  }, [cycleElapsed, bettingDuration, phase, playerShares, players, winner, netPrizeUsd, rakeUsd, walletBalance, setWalletBalance, totalPotUsd, currentRoundId, playWinFanfare, toast, user?.id, getAccessToken]);
+  }, [
+    cycleElapsed,
+    bettingDuration,
+    phase,
+    playerShares,
+    winner,
+    totalBallsInPot,
+    currentRoundId,
+    currentWheelRotation,
+    playWinFanfare,
+    toast,
+    user?.id,
+  ]);
 
-  // Spin animation frame loop
   useEffect(() => {
     if (phase !== 'SPINNING') return;
-
     const animateSpin = () => {
       const elapsed = Date.now() - spinStartTimeRef.current;
-      const progress = Math.min(1, elapsed / SPIN_DURATION_MS);
-
-      // Smooth quintic ease out for realistic heavy casino wheel deceleration
+      const progress = Math.min(elapsed / SPIN_DURATION_MS, 1);
       const easeOut = 1 - Math.pow(1 - progress, 4);
-      const newRotation = spinStartAngleRef.current + (targetRotationRef.current - spinStartAngleRef.current) * easeOut;
+      const currentAngle = spinStartAngleRef.current + (targetRotationRef.current - spinStartAngleRef.current) * easeOut;
+      setCurrentWheelRotation(currentAngle);
 
-      setCurrentWheelRotation(newRotation);
-
-      // Play tick sound when passing slice boundaries
-      const normalizedAngle = (360 - (newRotation % 360) + 270) % 360;
-      const activeSliceIdx = playerShares.findIndex(
-        (s) => normalizedAngle >= s.startAngle && normalizedAngle < s.endAngle
-      );
-
-      if (activeSliceIdx !== -1 && activeSliceIdx !== lastTickSliceIndexRef.current) {
-        lastTickSliceIndexRef.current = activeSliceIdx;
+      const pointerAngle = (270 - (currentAngle % 360) + 360) % 360;
+      const sliceIndex = playerShares.findIndex((p) => pointerAngle >= p.startAngle && pointerAngle <= p.endAngle);
+      if (sliceIndex !== -1 && sliceIndex !== lastTickSliceIndexRef.current) {
+        lastTickSliceIndexRef.current = sliceIndex;
         playWheelTick();
       }
-
       if (progress < 1) {
         animationFrameRef.current = requestAnimationFrame(animateSpin);
       }
     };
-
     animationFrameRef.current = requestAnimationFrame(animateSpin);
-
     return () => {
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
   }, [phase, playerShares, playWheelTick]);
 
-  // Render Canvas Wheel
+  // Draw equal-slice wheel
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -409,16 +274,13 @@ export function PotWheelGamePage() {
 
     const size = canvas.width;
     const center = size / 2;
-    const radius = center - 16;
+    const radius = center - 20;
 
     ctx.clearRect(0, 0, size, size);
-
-    // Save context for rotation
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate((currentWheelRotation * Math.PI) / 180);
 
-    // Draw Slices
     if (playerShares.length > 0) {
       playerShares.forEach((slice) => {
         const startRad = (slice.startAngle * Math.PI) / 180;
@@ -428,56 +290,36 @@ export function PotWheelGamePage() {
         ctx.moveTo(0, 0);
         ctx.arc(0, 0, radius, startRad, endRad);
         ctx.closePath();
-
-        // Slice background fill
         ctx.fillStyle = slice.color;
         ctx.fill();
-
-        // Subtle slice separator line
         ctx.strokeStyle = '#080C0F';
         ctx.lineWidth = 3;
         ctx.stroke();
 
-        // Draw percentage text and player initials if slice is wide enough
         const arcDegrees = slice.endAngle - slice.startAngle;
-        if (arcDegrees > 14) {
+        if (arcDegrees > 18) {
           ctx.save();
-          const midRad = (startRad + endRad) / 2;
-          ctx.rotate(midRad);
-
+          ctx.rotate((startRad + endRad) / 2);
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#000000';
-          ctx.font = 'bold 12px "Space Grotesk", sans-serif';
-          ctx.fillText(`${slice.sharePct.toFixed(1)}%`, radius - 24, 0);
-
-          if (arcDegrees > 28) {
-            ctx.fillStyle = 'rgba(0,0,0,0.7)';
-            ctx.font = 'bold 10px monospace';
-            ctx.fillText(`$${slice.stakeUsd}`, radius - 68, 0);
-          }
-
+          ctx.font = 'bold 12px sans-serif';
+          ctx.fillText(slice.isUser ? 'YOU' : slice.name, radius - 22, 0);
+          ctx.fillStyle = 'rgba(0,0,0,0.72)';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(`${slice.sharePct.toFixed(1)}%`, radius - 22, 14);
           ctx.restore();
         }
       });
-    } else {
-      // Empty placeholder
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#141C24';
-      ctx.fill();
     }
 
-    // Outer rim ring
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.lineWidth = 8;
     ctx.strokeStyle = '#1F2937';
     ctx.stroke();
-
     ctx.restore();
 
-    // Center Hub (Fixed, not rotating)
     ctx.beginPath();
     ctx.arc(center, center, 56, 0, Math.PI * 2);
     ctx.fillStyle = '#080C0F';
@@ -486,469 +328,329 @@ export function PotWheelGamePage() {
     ctx.strokeStyle = '#22C55E';
     ctx.stroke();
 
-    // Center Hub Text
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#94A3B8';
     ctx.font = 'bold 9px monospace';
-    ctx.fillText('TOTAL POT', center, center - 16);
-
+    ctx.fillText('EQUAL SLICE', center, center - 16);
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 15px "Space Grotesk", sans-serif';
-    ctx.fillText(`$${totalPotUsd.toLocaleString()}`, center, center + 2);
-
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText(`${totalBallsInPot} Players`, center, center + 2);
     ctx.fillStyle = '#4ADE80';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText(`${players.length} Players`, center, center + 18);
-  }, [playerShares, currentWheelRotation, totalPotUsd, players.length]);
+    ctx.fillText('1 ⚽ each', center, center + 18);
+  }, [playerShares, currentWheelRotation, totalBallsInPot]);
 
-  // Handle User Staking into Pot
-  const handleStake = async () => {
-    if (lockingStake) return;
-    if (!authenticated) {
-      openAuthModal();
-      return;
-    }
-    if (stakeInput <= 0) {
-      toast({ title: 'Invalid Stake', description: 'Enter an amount greater than 0', variant: 'destructive' });
-      return;
-    }
+  const userPlayer = players.find((p) => p.isUser);
+  const equalSharePct = totalBallsInPot > 0 ? (100 / totalBallsInPot).toFixed(1) : '0.0';
+  const userSharePct = userPlayer ? equalSharePct : '0.0';
 
-    if (walletBalance < stakeInput) {
-      openDepositSheet({
-        initialTab: 'deposit',
-        suggestedUsd: Math.max(1, Number((stakeInput - walletBalance).toFixed(2))),
-        reason: `Top up to enter $${stakeInput} into Wheel Round #${currentRoundId}`,
+  const handleEnterRound = async () => {
+    if (consumingBall) return;
+    if (userPlayer) {
+      toast({
+        title: 'Already Entered',
+        description: `You already hold your equal 1-ball slice in Round #${currentRoundId}.`,
       });
       return;
     }
-
     if (phase !== 'BETTING' || timeRemainingMs < 5000) {
       toast({
-        title: 'Bets Locked',
-        description: 'Current round is spinning! Wait for next 3-minute cycle.',
+        title: 'Entries Locked',
+        description: 'This round is spinning—wait for the next 3-minute cycle.',
         variant: 'destructive',
       });
       return;
     }
 
-    const cryptoEq = Number((stakeInput / CRYPTO_RATES[selectedCrypto]).toFixed(selectedCrypto === 'BTC' ? 5 : selectedCrypto === 'ETH' ? 4 : 2));
+    if (entryMode === 'practice') {
+      setPlayers((prev) => [
+        { id: 'user-me', name: 'You (Practice)', color: '#22C55E', balls: 1, isUser: true },
+        ...prev,
+      ]);
+      void recordGamePlay('Wheel of Fortune (Practice)');
+      toast({
+        title: 'Practice Slice Added',
+        description: 'You joined this round in free practice mode (0 balls spent).',
+      });
+      return;
+    }
+
+    if (!authenticated) {
+      openAuthModal();
+      return;
+    }
+
     const entryKey = `wheel-${currentRoundId}-${Date.now()}`;
-    setLockingStake(true);
-    try {
-      const token = await getAccessToken().catch(() => null);
-      if (!token) {
+    const result = await consumeBall('wheel', entryKey);
+    if (!result.ok) {
+      if (result.needsAuth) {
         openAuthModal();
         return;
       }
-      const res = await fetch('/api/pvp/stake', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          matchKey: entryKey,
-          game: 'wheel',
-          stakeUsd: stakeInput,
-          cryptoType: selectedCrypto,
-          cryptoAmount: cryptoEq,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (typeof data?.balanceUsd === 'number') setWalletBalance(data.balanceUsd, true);
-        toast({
-          title: 'Insufficient Balance',
-          description: data?.error || 'Deposit funds to enter this pot.',
-          variant: 'destructive',
-        });
+      if (result.depleted) {
+        setShowBallGate(true);
         return;
       }
-      if (typeof data?.balanceUsd === 'number') {
-        setWalletBalance(data.balanceUsd, true);
-      } else {
-        setWalletBalance(Math.max(0, walletBalance - stakeInput));
-      }
-      wheelEscrowKeysRef.current.push(typeof data?.matchKey === 'string' ? data.matchKey : entryKey);
-    } catch {
-      toast({ title: 'Stake Failed', description: 'Could not lock stake on server.', variant: 'destructive' });
+      toast({
+        title: 'Could Not Enter Round',
+        description: result.error || 'Please try again.',
+        variant: 'destructive',
+      });
       return;
-    } finally {
-      setLockingStake(false);
     }
 
-    // Update or add user to players list
-    setPlayers((prev) => {
-      const existingUserIdx = prev.findIndex((p) => p.isUser);
-      if (existingUserIdx !== -1) {
-        const copy = [...prev];
-        copy[existingUserIdx] = {
-          ...copy[existingUserIdx],
-          stakeUsd: copy[existingUserIdx].stakeUsd + stakeInput,
-          cryptoAmount: copy[existingUserIdx].cryptoAmount + cryptoEq,
-        };
-        return copy;
-      } else {
-        const newPlayer: PotPlayer = {
-          id: 'user-me',
-          name: 'You (Trader)',
-          avatar: avatarUrl || '/assets/images/avatar_crypto_trader_1794496493828.jpg',
-          color: '#22C55E',
-          stakeUsd: stakeInput,
-          cryptoType: selectedCrypto,
-          cryptoAmount: cryptoEq,
-          isUser: true,
-        };
-        return [newPlayer, ...prev];
-      }
-    });
-
-    void recordGamePlay('Wheel of Fortune');
-
+    setPlayers((prev) => [
+      { id: 'user-me', name: 'You', color: '#22C55E', balls: 1, isUser: true },
+      ...prev,
+    ]);
+    void recordGamePlay('Wheel of Fortune (Ranked)');
     toast({
-      title: 'Stake Added to Pot!',
-      description: `+$${stakeInput}.00 (${cryptoEq} ${selectedCrypto}) successfully entered. Your pot share increased!`,
+      title: 'Entered Round!',
+      description: '1 daily ball used. You hold an equal slice on the wheel.',
     });
   };
 
-  // Format MM:SS
   const formatTime = (ms: number) => {
     const totalSec = Math.floor(ms / 1000);
     const min = Math.floor(totalSec / 60);
     const sec = totalSec % 60;
-    return `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+    return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   };
 
-  const userPlayer = players.find((p) => p.isUser);
-  const userSharePct = userPlayer && totalPotUsd > 0 ? ((userPlayer.stakeUsd / totalPotUsd) * 100).toFixed(1) : '0.0';
-
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Top Header Navigation */}
+    <div className="p-4 lg:p-8 max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div className="flex items-center gap-3">
           <Link
             href="/pvp"
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-[#121820] text-slate-300 hover:text-white transition-colors"
+            className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-[#121820] text-slate-300 hover:text-white transition-colors"
           >
             <ArrowLeft size={16} />
           </Link>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#22C55E] font-bold">
-                PVP ARENA
-              </span>
-              <span className="rounded-full bg-[#22C55E]/15 border border-[#22C55E]/30 px-2 py-0.5 text-[9px] font-mono font-bold text-[#4ADE80]">
-                3-MIN CYCLE
-              </span>
-            </div>
+            <p className="font-mono text-xs text-slate-400">
+              PvP Arena · 3-min cycle · equal 1-ball slice
+            </p>
             <h1 className="text-2xl font-extrabold font-display text-white">Wheel of Fortune</h1>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5">
-          {/* Sound Toggle */}
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-[#121820] text-slate-300 hover:text-white"
+            className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-[#121820] text-slate-300 hover:text-white"
+            aria-label="Toggle sound"
           >
             {soundEnabled ? <Volume2 size={16} className="text-[#4ADE80]" /> : <VolumeX size={16} />}
           </button>
-
-          {/* Quick Balance */}
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-[#0F1713] px-4 py-2 font-mono text-xs">
-            <span className="text-slate-400">Balance:</span>
-            <span className="text-[#4ADE80] font-black">${walletBalance.toFixed(2)}</span>
+          <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0F1713] px-3.5 py-2 font-mono text-xs tabular-nums">
+            <span aria-hidden="true">⚽</span>
+            <span className="font-bold text-white">{authenticated ? `${dailyBalls}/1` : 'Sign in'}</span>
+            <span className="text-slate-500">·</span>
+            <span className="text-slate-300">{countdownLabel}</span>
           </div>
         </div>
       </div>
 
-      {/* Main Wheel Arena Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left / Center: Interactive Wheel Stage */}
-        <div className="lg:col-span-7 flex flex-col items-center justify-center rounded-3xl border border-white/[0.08] bg-[#0E1318] p-6 lg:p-8 shadow-2xl relative overflow-hidden">
-          {/* Neon ambient glows */}
-          <div className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full blur-[100px] opacity-20 bg-[#22C55E]" />
-          <div className="pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full blur-[100px] opacity-20 bg-[#EC4899]" />
-
-          {/* Top Status Bar: Timer & Round */}
-          <div className="w-full flex items-center justify-between border-b border-white/5 pb-4 mb-4">
+        <div className="lg:col-span-7 flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0E1318] p-6 lg:p-8 shadow-xl">
+          <div className="w-full flex items-center justify-between border-b border-white/[0.06] pb-4 mb-4">
+            <span className="font-mono text-xs text-slate-400 tabular-nums">Round #{currentRoundId}</span>
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#22C55E] animate-pulse" />
-              <span className="font-mono text-xs text-slate-400">Round #{currentRoundId}</span>
-            </div>
-
-            {/* Countdown Badge */}
-            <div className="flex items-center gap-2">
-              <Clock size={15} className="text-[#FACC15]" />
+              <Clock size={14} className="text-[#FACC15]" />
               <span
-                className={`font-mono text-sm font-black px-3 py-1 rounded-xl border ${
+                className={`font-mono text-sm font-bold px-3 py-1 rounded-xl border tabular-nums ${
                   phase === 'SPINNING'
-                    ? 'bg-[#EC4899]/20 text-[#EC4899] border-[#EC4899]/40 animate-pulse'
+                    ? 'bg-pink-500/15 text-pink-300 border-pink-500/35'
                     : timeRemainingMs < 15000
-                    ? 'bg-[#EF4444]/20 text-[#EF4444] border-[#EF4444]/40 animate-bounce'
+                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
                     : 'bg-[#121820] text-white border-white/10'
                 }`}
               >
                 {phase === 'SPINNING'
-                  ? 'SPINNING NOW!'
+                  ? 'SPINNING'
                   : phase === 'CELEBRATING'
-                  ? 'ROUND SETTLED'
+                  ? 'WINNER DECIDED'
                   : formatTime(timeRemainingMs)}
               </span>
             </div>
           </div>
 
-          {/* Wheel Canvas Container with Top Needle Pointer */}
           <div className="relative my-4 flex items-center justify-center">
-            {/* Pointer / Needle at 12 o'clock */}
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center pointer-events-none">
-              <div className="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[22px] border-t-[#EC4899] drop-shadow-[0_2px_10px_rgba(236,72,153,0.8)]" />
-              <div className="h-2 w-2 rounded-full bg-white -mt-1 ring-2 ring-[#EC4899]" />
+              <div className="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[22px] border-t-[#EC4899]" />
             </div>
-
-            {/* Canvas Wheel */}
-            <canvas
-              ref={canvasRef}
-              width={380}
-              height={380}
-              className="max-w-full drop-shadow-[0_0_35px_rgba(34,197,94,0.15)]"
-            />
+            <canvas ref={canvasRef} width={380} height={380} className="max-w-full" />
           </div>
 
-          {/* Winner Celebration Banner */}
           {phase === 'CELEBRATING' && winner && (
-            <div className="mt-4 w-full rounded-2xl border border-[#FACC15]/40 bg-[#17160F] p-4 text-center animate-in zoom-in-95 space-y-2">
-              <div className="flex items-center justify-center gap-2 text-[#FACC15] font-black text-xs uppercase tracking-wider">
-                <Trophy size={16} />
-                <span>Round Winner Decided!</span>
+            <div className="mt-4 w-full rounded-xl border border-[#FACC15]/35 bg-[#17160F] p-4 text-center space-y-1.5">
+              <div className="flex items-center justify-center gap-2 text-[#FACC15] font-bold text-xs">
+                <Trophy size={15} />
+                <span>Round Winner — Bragging Rights</span>
               </div>
-              <div className="text-xl font-extrabold text-white flex items-center justify-center gap-2">
-                <span>{winner.name}</span>
-                <span className="text-[#4ADE80] font-mono">Won ${netPrizeUsd.toFixed(2)}</span>
-              </div>
-              <p className="text-[11px] text-slate-400 font-mono">
-                Had a {winner.isUser ? userSharePct : ((winner.stakeUsd / totalPotUsd) * 100).toFixed(1)}% slice of the pool · Starting next 3-min round in a few seconds...
+              <div className="text-xl font-extrabold text-white">{winner.name}</div>
+              <p className="text-xs text-slate-400 font-mono tabular-nums">
+                Won with an equal {equalSharePct}% slice · Next 3-min round starting shortly
               </p>
             </div>
           )}
 
-          {/* User Pot Share Info Bar */}
-          <div className="mt-4 w-full grid grid-cols-3 gap-3 border-t border-white/5 pt-4 text-center">
-            <div className="rounded-2xl border border-white/5 bg-[#121820] p-3">
-              <span className="text-[10px] text-slate-400 uppercase font-mono block">Your Stake</span>
-              <span className="text-base font-black font-mono text-white">
-                ${userPlayer?.stakeUsd.toFixed(2) || '0.00'}
+          <div className="mt-4 w-full grid grid-cols-3 gap-3 border-t border-white/[0.06] pt-4 text-center">
+            <div className="rounded-xl border border-white/[0.06] bg-[#121820] p-3">
+              <span className="text-[11px] text-slate-400 block">Your Entry</span>
+              <span className="text-base font-bold font-mono text-white tabular-nums">
+                {userPlayer ? '1 ⚽' : '0 ⚽'}
               </span>
             </div>
-            <div className="rounded-2xl border border-white/5 bg-[#121820] p-3">
-              <span className="text-[10px] text-slate-400 uppercase font-mono block">Your Pot Share</span>
-              <span className="text-base font-black font-mono text-[#22C55E]">
+            <div className="rounded-xl border border-white/[0.06] bg-[#121820] p-3">
+              <span className="text-[11px] text-slate-400 block">Your Slice</span>
+              <span className="text-base font-bold font-mono text-[#4ADE80] tabular-nums">
                 {userSharePct}%
               </span>
             </div>
-            <div className="rounded-2xl border border-white/5 bg-[#121820] p-3">
-              <span className="text-[10px] text-slate-400 uppercase font-mono block">Winner Payout</span>
-              <span className="text-base font-black font-mono text-[#FACC15]">
-                ${netPrizeUsd.toFixed(2)}
+            <div className="rounded-xl border border-white/[0.06] bg-[#121820] p-3">
+              <span className="text-[11px] text-slate-400 block">Players</span>
+              <span className="text-base font-bold font-mono text-white tabular-nums">
+                {totalBallsInPot}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Stake Controls & Live Players List */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Staking Action Panel */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-white/5 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <CircleDollarSign size={18} className="text-[#22C55E]" />
-                  <span>Join Current Pot</span>
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Stake to claim a percentage of the wheel. Higher stake = bigger slice!
-                </p>
-              </div>
-
-              {/* Currency Picker */}
-              <div className="flex items-center gap-1 bg-[#121820] p-1 rounded-xl border border-white/5">
-                {(['SOL', 'ETH', 'BTC', 'USDT'] as const).map((curr) => (
-                  <button
-                    key={curr}
-                    type="button"
-                    onClick={() => setSelectedCrypto(curr)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-mono font-bold transition-all ${
-                      selectedCrypto === curr
-                        ? 'bg-[#22C55E] text-black shadow-sm'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {curr}
-                  </button>
-                ))}
-              </div>
+        <div className="lg:col-span-5 space-y-5">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0E1318] p-5 shadow-xl space-y-4">
+            <div className="border-b border-white/[0.06] pb-3 space-y-1">
+              <h2 className="text-base font-bold text-white">Join Current Round</h2>
+              <p className="text-xs text-slate-400">
+                Every contender receives an equal 1-ball slice. No real-money stakes — winners take bragging rights.
+              </p>
             </div>
 
-            {/* Stake Presets */}
-            <div>
-              <div className="flex items-center justify-between text-xs mb-2">
-                <span className="text-slate-300 font-semibold">Select Stake Amount</span>
-                <span className="font-mono text-[#4ADE80] font-bold">
-                  {(stakeInput / CRYPTO_RATES[selectedCrypto]).toFixed(selectedCrypto === 'BTC' ? 5 : selectedCrypto === 'ETH' ? 4 : 2)} {selectedCrypto}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-5 gap-1.5 mb-3">
-                {[2, 5, 10, 25, 50].map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setStakeInput(val)}
-                    className={`py-2 rounded-xl border text-xs font-mono font-bold transition-all tabular-nums ${
-                      stakeInput === val
-                        ? 'border-[#22C55E] bg-[#121B16] text-[#4ADE80] ring-1 ring-[#22C55E]/40'
-                        : 'border-white/[0.08] bg-[#121820] text-slate-300 hover:border-white/20'
-                    }`}
-                  >
-                    ${val}
-                  </button>
-                ))}
-              </div>
-
-              {/* Custom input */}
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-bold text-xs">$</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="10000"
-                  value={stakeInput || ''}
-                  onChange={(e) => setStakeInput(Number(e.target.value))}
-                  placeholder="Custom stake..."
-                  className="w-full rounded-2xl border border-white/10 bg-[#080C0F] py-2.5 pl-8 pr-4 text-xs font-mono text-white placeholder:text-slate-500 focus:border-[#22C55E] focus:outline-none"
-                />
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setEntryMode('ranked')}
+                className={`min-h-[42px] rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                  entryMode === 'ranked'
+                    ? 'border-[#22C55E] bg-[#101C15] text-white'
+                    : 'border-white/[0.08] bg-[#121820] text-slate-400 hover:text-white'
+                }`}
+              >
+                Ranked (1 ⚽)
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryMode('practice')}
+                className={`min-h-[42px] rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                  entryMode === 'practice'
+                    ? 'border-white/60 bg-white text-black'
+                    : 'border-white/[0.08] bg-[#121820] text-slate-400 hover:text-white'
+                }`}
+              >
+                Practice (Free)
+              </button>
             </div>
 
-            {walletBalance < stakeInput && stakeInput > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs">
-                <span className="text-amber-100">
-                  Need <strong className="font-mono text-white">${stakeInput.toFixed(2)}</strong> · bal{' '}
-                  <strong className="font-mono text-white">${walletBalance.toFixed(2)}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    openDepositSheet({
-                      initialTab: 'deposit',
-                      suggestedUsd: Math.max(1, Number((stakeInput - walletBalance).toFixed(2))),
-                      reason: `Top up to enter $${stakeInput} Wheel pot`,
-                    })
-                  }
-                  className="rounded-xl bg-[#22C55E] hover:bg-[#16A34A] px-3 py-1.5 text-[11px] font-extrabold text-black whitespace-nowrap shrink-0"
-                >
-                  Top Up (+${Math.max(1, Number((stakeInput - walletBalance).toFixed(2))).toFixed(2)})
-                </button>
-              </div>
-            )}
+            <div className="flex items-center justify-between text-xs font-mono text-slate-300 tabular-nums">
+              <span>Equal share on entry</span>
+              <span className="font-bold text-[#4ADE80]">
+                {userPlayer
+                  ? `${equalSharePct}% locked`
+                  : `${(100 / Math.max(1, totalBallsInPot + 1)).toFixed(1)}%`}
+              </span>
+            </div>
 
-            {/* Stake CTA Button */}
             <button
               type="button"
-              disabled={lockingStake || phase !== 'BETTING' || timeRemainingMs < 5000}
-              onClick={() => void handleStake()}
-              className={`w-full rounded-2xl py-3.5 text-xs font-black shadow-lg transition-all flex items-center justify-center gap-2 ${
-                lockingStake || phase !== 'BETTING' || timeRemainingMs < 5000
+              disabled={consumingBall || Boolean(userPlayer) || phase !== 'BETTING' || timeRemainingMs < 5000}
+              onClick={() => void handleEnterRound()}
+              className={`min-h-[44px] w-full rounded-xl py-3 text-xs font-bold transition-colors flex items-center justify-center gap-2 ${
+                consumingBall || Boolean(userPlayer) || phase !== 'BETTING' || timeRemainingMs < 5000
                   ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                  : 'bg-[#22C55E] hover:bg-[#16A34A] text-black shadow-[#22C55E]/20 hover:scale-[1.01] active:scale-[0.98]'
+                  : entryMode === 'ranked' && authenticated && dailyBalls < 1
+                  ? 'border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                  : entryMode === 'practice'
+                  ? 'bg-white text-black hover:bg-slate-200'
+                  : 'bg-[#22C55E] hover:bg-[#16A34A] text-black'
               }`}
             >
-              <Zap size={15} />
+              {entryMode === 'practice' ? <Play size={14} className="fill-current" /> : <Zap size={14} />}
               <span>
-                {lockingStake
-                  ? 'LOCKING STAKE...'
+                {userPlayer
+                  ? 'Slice Locked In'
+                  : consumingBall
+                  ? 'Entering...'
                   : phase !== 'BETTING'
-                  ? 'BETS LOCKED (SPINNING)'
-                  : userPlayer
-                  ? `ADD $${stakeInput} TO EXPAND SLICE`
-                  : `ENTER POT ($${stakeInput}.00)`}
+                  ? 'Entries Locked (Spinning)'
+                  : entryMode === 'practice'
+                  ? 'Join Practice Round (Free)'
+                  : !authenticated
+                  ? 'Sign in to Enter (1 ⚽)'
+                  : dailyBalls >= 1
+                  ? 'Enter (1 ⚽)'
+                  : 'Need ⚽'}
               </span>
             </button>
           </div>
 
-          {/* Active Round Players List */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-white/5 pb-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0E1318] p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Users size={16} className="text-[#4ADE80]" />
-                <span>Round #{currentRoundId} Contenders ({players.length})</span>
+                <Users size={15} className="text-[#4ADE80]" />
+                <span>Round #{currentRoundId} ({players.length})</span>
               </h3>
-              <span className="text-[10px] font-mono text-slate-400">4% House Rake</span>
+              <span className="font-mono text-[11px] text-slate-400">Equal Odds</span>
             </div>
 
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
               {playerShares.map((p) => (
                 <div
                   key={p.id}
-                  className={`flex items-center justify-between p-3 rounded-2xl border transition-all ${
+                  className={`flex items-center justify-between rounded-xl border p-2.5 ${
                     p.isUser
-                      ? 'border-[#22C55E]/50 bg-[#121B16] ring-1 ring-[#22C55E]/30'
-                      : 'border-white/5 bg-[#121820]'
+                      ? 'border-[#22C55E]/40 bg-[#121B16]'
+                      : 'border-white/[0.06] bg-[#121820]'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <div
-                      className="h-8 w-8 rounded-xl flex items-center justify-center font-bold text-black text-xs font-mono shrink-0 shadow-sm"
+                      className="grid h-8 w-8 place-items-center rounded-lg font-mono text-xs font-bold text-black shrink-0"
                       style={{ background: p.color }}
                     >
                       {p.name.charAt(0)}
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                        <span>{p.name}</span>
-                        {p.isUser && (
-                          <span className="rounded bg-[#22C55E]/20 px-1 py-0.2 text-[9px] font-mono font-bold text-[#4ADE80]">
-                            YOU
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        ${p.stakeUsd} ({p.cryptoAmount} {p.cryptoType})
-                      </span>
+                      <p className="text-xs font-semibold text-white">{p.name}</p>
+                      <p className="font-mono text-[11px] text-slate-400">1 ⚽ entry</p>
                     </div>
                   </div>
-
-                  <div className="text-right font-mono">
-                    <span className="text-xs font-black text-white">{p.sharePct.toFixed(1)}%</span>
-                    <span className="block text-[9px] text-slate-400">wheel share</span>
-                  </div>
+                  <span className="font-mono text-xs font-bold text-white tabular-nums">
+                    {p.sharePct.toFixed(1)}%
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Previous Winners History */}
-          <div className="rounded-3xl border border-white/[0.08] bg-[#0E1318] p-6 shadow-2xl space-y-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2 border-b border-white/5 pb-3">
-              <Trophy size={16} className="text-[#FACC15]" />
-              <span>Recent Pot Winners</span>
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0E1318] p-5 space-y-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2 border-b border-white/[0.06] pb-2.5">
+              <Trophy size={15} className="text-[#FACC15]" />
+              <span>Recent Round Winners</span>
             </h3>
-
             <div className="space-y-2">
               {history.map((h) => (
-                <div key={h.roundId} className="flex items-center justify-between text-xs py-1.5 border-b border-white/[0.03]">
+                <div key={h.roundId} className="flex items-center justify-between text-xs py-1.5 border-b border-white/[0.04] last:border-b-0">
                   <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full" style={{ background: h.winnerColor }} />
                     <span className="font-semibold text-slate-200">{h.winnerName}</span>
-                    <span className="text-[10px] font-mono text-slate-500">#{h.roundId}</span>
+                    <span className="font-mono text-[11px] text-slate-500">#{h.roundId}</span>
                   </div>
-
-                  <div className="flex items-center gap-3 font-mono">
-                    <span className="text-slate-400 text-[10px]">{h.winnerShare}% share</span>
-                    <span className="font-bold text-[#4ADE80]">${h.potUsd}</span>
+                  <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400 tabular-nums">
+                    <span>{h.playerCount} players</span>
+                    <span>·</span>
+                    <span className="text-[#4ADE80]">{h.winnerShare}%</span>
                   </div>
                 </div>
               ))}
@@ -956,6 +658,20 @@ export function PotWheelGamePage() {
           </div>
         </div>
       </div>
+
+      <BallGateModal
+        isOpen={showBallGate}
+        onClose={() => setShowBallGate(false)}
+        gameTitle="Wheel of Fortune"
+        onPractice={() => {
+          setEntryMode('practice');
+          setPlayers((prev) =>
+            prev.some((p) => p.isUser)
+              ? prev
+              : [{ id: 'user-me', name: 'You (Practice)', color: '#22C55E', balls: 1, isUser: true }, ...prev],
+          );
+        }}
+      />
     </div>
   );
 }

@@ -245,6 +245,8 @@ export interface FantasyOverview {
   gwHistoryResults: GameweekResultRecord[];
   leaderboard: LeaderboardEntry[];
   squad: ManagerSquadRecord | null;
+  entryFee?: number;
+  entry?: { fee: number; currency: string; label: string; description: string };
 }
 
 export interface PlayerDetailResponse {
@@ -352,12 +354,16 @@ export const fantasyApi = {
       token,
     ),
 
-  simulateGameweek: (token: string) =>
-    request<{ ok: boolean; result: GameweekResultRecord; nextGameweek: number; overview: FantasyOverview }>(
+  simulateGameweek: (opts: { token?: string | null; adminPasscode?: string; adminToken?: string }) => {
+    const headers: Record<string, string> = {};
+    if (opts.adminPasscode) headers['x-admin-passcode'] = opts.adminPasscode;
+    if (opts.adminToken) headers['x-admin-token'] = opts.adminToken;
+    return request<{ ok: boolean; result: GameweekResultRecord; nextGameweek: number; overview: FantasyOverview }>(
       '/fantasy/simulate-gw',
-      { method: 'POST' },
-      token,
-    ),
+      { method: 'POST', headers },
+      opts.token ?? null,
+    );
+  },
 };
 
 export function formatM(val: number): string {

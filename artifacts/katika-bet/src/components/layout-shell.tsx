@@ -27,6 +27,7 @@ import { useUserWalletBalance } from '@/lib/balance';
 import { useKyc } from '@/lib/kyc';
 import { useDepositSheet } from '@/lib/deposit-sheet';
 import { AirtelOfferBanner } from '@/components/airtel-offer-banner';
+import { BallStatusHud } from '@/components/ball-status-pill';
 
 const navItems = [
   { href: '/', label: 'Discover', icon: Compass },
@@ -224,6 +225,7 @@ export function LayoutShell({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2.5 ml-auto md:ml-0">
+              <BallStatusHud compact />
               {authenticated && (
                 <>
                   {/* Balance + 1-Tap Deposit Sheet Trigger */}

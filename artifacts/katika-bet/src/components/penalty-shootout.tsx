@@ -16,10 +16,10 @@ import {
 } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
 import { PenaltyGlbPreview } from '@/components/penalty-glb-preview';
-import { WalletAuthButton } from '@/components/wallet-auth';
+import { BallGateModal } from '@/components/ball-gate-modal';
 import { useToast } from '@/hooks/use-toast';
-import { useUserWalletBalance } from '@/lib/balance';
-import { useDepositSheet } from '@/lib/deposit-sheet';
+import { useBallEconomy } from '@/hooks/use-ball-economy';
+import { useSidebetAuth } from '@/lib/auth';
 import { useKyc } from '@/lib/kyc';
 import { pushNotification } from '@/lib/notifications';
 import { AssetManager } from '@/games/penalty/assets/AssetManager';
@@ -29,15 +29,6 @@ import type {
   MatchStateSnapshot,
   ShootoutMatchConfig,
 } from '@/games/penalty/types';
-
-type CryptoType = 'SOL' | 'ETH' | 'BTC' | 'USDT';
-
-const CRYPTO_RATES: Record<CryptoType, number> = {
-  SOL: 148.5,
-  ETH: 3233.0,
-  BTC: 91420.0,
-  USDT: 1.0,
-};
 
 function FlagBadge({ colors }: { colors: [string, string, string] }) {
   return (
@@ -51,9 +42,14 @@ function FlagBadge({ colors }: { colors: [string, string, string] }) {
 }
 
 export function PenaltyShootoutPage() {
-  const { user, authenticated, getAccessToken } = usePrivy();
-  const { balance, setBalance, refreshBalance } = useUserWalletBalance();
-  const { openDepositSheet } = useDepositSheet();
+  const { user, authenticated } = usePrivy();
+  const { openAuthModal } = useSidebetAuth();
+  const {
+    balls: dailyBalls,
+    countdownLabel,
+    consuming: consumingBall,
+    consumeBall,
+  } = useBallEconomy();
   const { recordGamePlay } = useKyc();
   const { toast } = useToast();
 
@@ -61,7 +57,7 @@ export function PenaltyShootoutPage() {
   const assetManager = useMemo(() => new AssetManager(DEFAULT_ASSET_MANIFEST), []);
   const activeManifest = useMemo(() => assetManager.getManifest(), [assetManager]);
 
-  // Match setup state: ONLY Team and vs AI (Free) / PvP (Real) are user-facing
+  // Match setup state: ONLY Team and vs AI (Free) / Ranked PvP (1 daily ball)
   const mode = 'shootout-ai' as const;
   const local2pStyle = 'pass-and-play' as const;
   const difficulty = 55;
@@ -80,11 +76,9 @@ export function PenaltyShootoutPage() {
   const homeKeeperId = 'keeper-wall';
   const awayKeeperId = 'keeper-wall';
 
-  // SIDEBET PvP wager state (server-synced USD balance ledger)
+  // Free-to-play daily ball mode state
   const [wagerMode, setWagerMode] = useState<'practice' | 'pvp'>('practice');
-  const [selectedCrypto, setSelectedCrypto] = useState<CryptoType>('SOL');
-  const [stakeUsd, setStakeUsd] = useState<number>(5);
-  const [lockingStake, setLockingStake] = useState<boolean>(false);
+  const [showBallGate, setShowBallGate] = useState<boolean>(false);
 
   // Active match runtime state
   const [inArena, setInArena] = useState<boolean>(false);
@@ -93,10 +87,7 @@ export function PenaltyShootoutPage() {
   const [assetsReady, setAssetsReady] = useState<boolean>(false);
   const [settledInfo, setSettledInfo] = useState<{
     won: boolean;
-    payoutUsd: number;
-    cryptoAmount: string;
-    cryptoType: CryptoType;
-    serverSynced: boolean;
+    ranked: boolean;
   } | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -105,12 +96,6 @@ export function PenaltyShootoutPage() {
   const savePadRef = useRef<HTMLDivElement | null>(null);
   const matchKeyRef = useRef<string>(`penalty-${Date.now()}`);
   const matchSettledRef = useRef<boolean>(false);
-
-  const safeStakeUsd = Number.isFinite(stakeUsd) && stakeUsd > 0 ? stakeUsd : 0;
-  const cryptoAmount = (safeStakeUsd / CRYPTO_RATES[selectedCrypto]).toFixed(
-    selectedCrypto === 'BTC' ? 6 : selectedCrypto === 'ETH' ? 4 : 2,
-  );
-  const prizeUsd = wagerMode === 'pvp' ? Number((safeStakeUsd * 2 * 0.96).toFixed(2)) : 0;
 
   // Preload unified 3D GLB once and dispose only on final unmount
   useEffect(() => {
@@ -124,13 +109,6 @@ export function PenaltyShootoutPage() {
     };
   }, [assetManager]);
 
-  // Sync server wallet balance whenever auth status updates without disposing live textures
-  useEffect(() => {
-    if (authenticated) {
-      void refreshBalance();
-    }
-  }, [authenticated, refreshBalance]);
-
   const homeTeam = useMemo(() => assetManager.getTeam(homeTeamCode), [assetManager, homeTeamCode]);
   const awayTeam = useMemo(() => assetManager.getTeam(awayTeamCode), [assetManager, awayTeamCode]);
   const unifiedCharacterProfile = useMemo(
@@ -138,149 +116,42 @@ export function PenaltyShootoutPage() {
     [assetManager, homeStrikerId],
   );
 
-  const lockServerPvpStake = useCallback(
-    async (matchKey: string): Promise<{ ok: boolean; matchKey: string; error?: string }> => {
-      if (!authenticated) {
-        return { ok: false, matchKey, error: 'Sign in first to place server-synced PvP stakes.' };
-      }
-      const token = await getAccessToken().catch(() => null);
-      if (!token) {
-        return { ok: false, matchKey, error: 'Session expired. Please sign in again.' };
-      }
-
-      const baseApi = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '');
-      const res = await fetch(`${baseApi}/pvp/stake`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          matchKey,
-          game: 'penalty',
-          stakeUsd: safeStakeUsd,
-          cryptoType: selectedCrypto,
-          cryptoAmount: Number(cryptoAmount),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (typeof data?.balanceUsd === 'number') {
-          setBalance(data.balanceUsd, true);
-        }
-        return {
-          ok: false,
-          matchKey,
-          error: data?.error || 'Could not lock PvP stake on server.',
-        };
-      }
-      if (typeof data?.balanceUsd === 'number') {
-        setBalance(data.balanceUsd, true);
-      }
-      return {
-        ok: true,
-        matchKey: typeof data?.matchKey === 'string' ? data.matchKey : matchKey,
-      };
-    },
-    [authenticated, cryptoAmount, getAccessToken, safeStakeUsd, selectedCrypto, setBalance],
-  );
-
-  // Server-authoritative SIDEBET PvP settlement when staked Shootout vs AI finishes
+  // F2P match completion notification (zero real-money debit or credit)
   const settleMatchIfStaked = useCallback(
     async (finalSnap: MatchStateSnapshot) => {
       if (matchSettledRef.current) return;
       matchSettledRef.current = true;
-      if (wagerMode !== 'pvp') return;
-
       const userWon = finalSnap.winnerTeamIndex === 0;
-      let payout = userWon ? prizeUsd : 0;
-      const rake = Number(Math.max(0, safeStakeUsd * 2 - payout).toFixed(2));
-      let serverSynced = false;
+      const ranked = wagerMode === 'pvp';
 
-      try {
-        const token = await getAccessToken().catch(() => null);
-        if (token) {
-          const baseApi = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '');
-          const res = await fetch(`${baseApi}/pvp/auto-settle`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              matchKey: matchKeyRef.current,
-              game: 'penalty',
-              stakeUsd: safeStakeUsd,
-              cryptoType: selectedCrypto,
-              cryptoAmount: Number(cryptoAmount),
-              won: userWon,
-              payoutUsd: payout,
-              rakeUsd: rake,
-            }),
-          });
-          const data = await res.json().catch(() => null);
-          if (res.ok && data) {
-            serverSynced = true;
-            if (typeof data?.settlement?.payoutUsd === 'number') {
-              payout = data.settlement.payoutUsd;
-            }
-            if (typeof data?.balanceUsd === 'number') {
-              setBalance(data.balanceUsd, true);
-            } else {
-              void refreshBalance();
-            }
-          }
-        }
-      } catch {
-        // Non-fatal sync; fall back to refresh
-        void refreshBalance();
-      }
+      setSettledInfo({ won: userWon, ranked });
+
+      if (!ranked) return;
 
       if (userWon) {
         toast({
-          title: 'Champions Shootout Won!',
-          description: `+$${payout.toFixed(2)} credited to your synced SIDEBET balance.`,
+          title: 'Ranked Shootout Won!',
+          description: `You beat ${awayTeam.name} ${finalSnap.scores[0]}-${finalSnap.scores[1]}.`,
         });
       } else {
         toast({
-          title: 'Shootout Settled',
-          description: `${awayTeam.name} took the shootout ${finalSnap.scores[1]}-${finalSnap.scores[0]}.`,
-          variant: 'destructive',
+          title: 'Shootout Complete',
+          description: `${awayTeam.name} won ${finalSnap.scores[1]}-${finalSnap.scores[0]}.`,
         });
       }
 
-      setSettledInfo({
-        won: userWon,
-        payoutUsd: payout,
-        cryptoAmount,
-        cryptoType: selectedCrypto,
-        serverSynced,
-      });
-
       pushNotification({
         id: matchKeyRef.current,
-        title: userWon ? 'Penalty Shootout Victory' : 'Penalty Shootout Result',
+        title: userWon ? 'Ranked Penalty Victory' : 'Ranked Penalty Result',
         message: userWon
-          ? `Beat ${awayTeam.name} ${finalSnap.scores[0]}-${finalSnap.scores[1]} (+$${payout.toFixed(2)}).`
+          ? `Beat ${awayTeam.name} ${finalSnap.scores[0]}-${finalSnap.scores[1]}.`
           : `Lost to ${awayTeam.name} ${finalSnap.scores[0]}-${finalSnap.scores[1]}.`,
         type: userWon ? 'win' : 'system',
         href: '/games/penalty',
         userId: user?.id,
       });
     },
-    [
-      awayTeam.name,
-      cryptoAmount,
-      getAccessToken,
-      prizeUsd,
-      refreshBalance,
-      safeStakeUsd,
-      selectedCrypto,
-      setBalance,
-      toast,
-      user?.id,
-      wagerMode,
-    ],
+    [awayTeam.name, toast, user?.id, wagerMode],
   );
 
   const settleRef = useRef(settleMatchIfStaked);
@@ -347,38 +218,32 @@ export function PenaltyShootoutPage() {
   };
 
   const handleStartMatch = async () => {
-    if (lockingStake) return;
-
+    if (consumingBall) return;
     const nextKey = `penalty-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     if (wagerMode === 'pvp') {
-      if (safeStakeUsd <= 0) {
-        toast({ title: 'Invalid Stake', description: 'Enter a stake above $0.', variant: 'destructive' });
+      if (!authenticated) {
+        openAuthModal();
         return;
       }
-      if (authenticated && balance < safeStakeUsd) {
-        openDepositSheet({
-          initialTab: 'deposit',
-          suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
-          reason: `Top up to kick off $${safeStakeUsd} Penalty Shootout`,
+      const res = await consumeBall('penalty', nextKey);
+      if (!res.ok) {
+        if (res.needsAuth) {
+          openAuthModal();
+          return;
+        }
+        if (res.depleted) {
+          setShowBallGate(true);
+          return;
+        }
+        toast({
+          title: 'Could Not Kick Off',
+          description: res.error || 'Please try again.',
+          variant: 'destructive',
         });
         return;
       }
-      setLockingStake(true);
-      try {
-        const res = await lockServerPvpStake(nextKey);
-        if (!res.ok) {
-          toast({
-            title: 'Stake Lock Failed',
-            description: res.error || 'Insufficient balance or sign-in required.',
-            variant: 'destructive',
-          });
-          return;
-        }
-        matchKeyRef.current = res.matchKey;
-      } finally {
-        setLockingStake(false);
-      }
+      matchKeyRef.current = res.matchKey ?? nextKey;
     } else {
       matchKeyRef.current = nextKey;
     }
@@ -387,30 +252,29 @@ export function PenaltyShootoutPage() {
     setSettledInfo(null);
     setInArena(true);
     setMatchNonce((n) => n + 1);
-    void recordGamePlay('Champions Penalty Shootout');
+    void recordGamePlay(wagerMode === 'pvp' ? 'Penalty Shootout (Ranked)' : 'Penalty Shootout (Practice)');
   };
 
   const handleRematch = async () => {
-    if (lockingStake) return;
+    if (consumingBall) return;
     const nextKey = `penalty-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     if (wagerMode === 'pvp') {
-      setLockingStake(true);
-      try {
-        const res = await lockServerPvpStake(nextKey);
-        if (!res.ok) {
+      const res = await consumeBall('penalty', nextKey);
+      if (!res.ok) {
+        if (res.depleted) {
+          setShowBallGate(true);
+        } else {
           toast({
-            title: 'Insufficient Balance for Rematch',
-            description: res.error || 'Returning to setup — switch to Free Practice or top up.',
+            title: 'Rematch Unavailable',
+            description: res.error || 'Returning to setup — switch to Practice (Free).',
             variant: 'destructive',
           });
-          setInArena(false);
-          return;
         }
-        matchKeyRef.current = res.matchKey;
-      } finally {
-        setLockingStake(false);
+        setInArena(false);
+        return;
       }
+      matchKeyRef.current = res.matchKey ?? nextKey;
     } else {
       matchKeyRef.current = nextKey;
     }
@@ -574,7 +438,7 @@ export function PenaltyShootoutPage() {
                 <h2 className="text-sm font-bold text-white">2. Choose Mode</h2>
               </div>
               <span className="text-[11px] font-mono text-[#4ADE80] tabular-nums">
-                Bal: ${balance.toFixed(2)}
+                {authenticated ? `${dailyBalls}/1 ⚽` : 'Sign in'}
               </span>
             </div>
 
@@ -582,106 +446,51 @@ export function PenaltyShootoutPage() {
               <button
                 type="button"
                 onClick={() => setWagerMode('practice')}
-                className={`rounded-xl border p-3 text-center transition-all ${
+                className={`rounded-xl border p-3 text-center transition-colors ${
                   wagerMode === 'practice'
                     ? 'border-[#22C55E] bg-[#101C15] text-white'
                     : 'border-white/10 bg-[#070B12] text-slate-400 hover:text-white'
                 }`}
               >
                 <span className="block text-xs font-extrabold">vs AI</span>
-                <span className="mt-0.5 block text-[10px] text-[#4ADE80] font-semibold">Free</span>
+                <span className="mt-0.5 block text-[10px] text-[#4ADE80] font-semibold">Practice (Free)</span>
               </button>
               <button
                 type="button"
                 onClick={() => setWagerMode('pvp')}
-                className={`rounded-xl border p-3 text-center transition-all ${
+                className={`rounded-xl border p-3 text-center transition-colors ${
                   wagerMode === 'pvp'
-                    ? 'border-[#FACC15] bg-[#19160B] text-[#FACC15]'
+                    ? 'border-[#22C55E] bg-[#101C15] text-white'
                     : 'border-white/10 bg-[#070B12] text-slate-400 hover:text-white'
                 }`}
               >
-                <span className="block text-xs font-extrabold">PvP</span>
-                <span className="mt-0.5 block text-[10px] text-[#FACC15] font-semibold">
-                  Real (96% Pot)
+                <span className="block text-xs font-extrabold">Ranked PvP</span>
+                <span className="mt-0.5 block text-[10px] text-[#4ADE80] font-semibold">
+                  1 ⚽ Daily Pass
                 </span>
               </button>
             </div>
 
             {wagerMode === 'pvp' && (
-              <div className="space-y-3 rounded-2xl border border-white/[0.07] bg-[#070B12] p-3.5">
-                {!authenticated && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FACC15]/30 bg-[#19160B] px-3 py-2.5 text-[11px]">
-                    <span className="text-amber-200 font-medium">Sign in to lock server PvP stakes</span>
-                    <WalletAuthButton compact hideAddress />
-                  </div>
-                )}
-
-                <div className="flex gap-1.5">
-                  {(['SOL', 'ETH', 'BTC', 'USDT'] as CryptoType[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setSelectedCrypto(c)}
-                      className={`flex-1 rounded-lg py-1.5 font-mono text-[11px] font-bold transition-colors ${
-                        selectedCrypto === c
-                          ? 'bg-[#22C55E] text-black'
-                          : 'bg-[#0B1018] text-slate-300 border border-white/10'
-                      }`}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[2, 5, 10, 25].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setStakeUsd(amt)}
-                      className={`rounded-lg py-1.5 font-mono text-xs font-bold tabular-nums ${
-                        stakeUsd === amt
-                          ? 'bg-white text-black'
-                          : 'bg-[#0B1018] text-slate-300 border border-white/10'
-                      }`}
-                    >
-                      ${amt}
-                    </button>
-                  ))}
-                </div>
-
-                {authenticated && balance < safeStakeUsd && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px]">
-                    <span className="text-amber-100">
-                      Need <strong className="font-mono text-white">${safeStakeUsd}</strong> · Bal ${balance.toFixed(2)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openDepositSheet({
-                          initialTab: 'deposit',
-                          suggestedUsd: Math.max(1, Number((safeStakeUsd - balance).toFixed(2))),
-                          reason: `Top up to stake $${safeStakeUsd} on Penalty Shootout`,
-                        })
-                      }
-                      className="rounded-lg bg-[#22C55E] hover:bg-[#16A34A] px-2.5 py-1 text-[11px] font-extrabold text-black whitespace-nowrap shrink-0"
-                    >
-                      Top Up (+${Math.max(1, Number((safeStakeUsd - balance).toFixed(2))).toFixed(2)})
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between text-xs font-mono text-slate-300 pt-1 tabular-nums">
-                  <span>
-                    Stake: ${safeStakeUsd.toFixed(0)} ({cryptoAmount} {selectedCrypto})
+              <div className="space-y-2 rounded-xl border border-white/[0.07] bg-[#070B12] p-3.5 text-xs">
+                <div className="flex items-center justify-between font-mono tabular-nums">
+                  <span className="text-slate-400">Daily pass</span>
+                  <span className={dailyBalls >= 1 ? 'text-[#4ADE80] font-bold' : 'text-amber-300 font-bold'}>
+                    {authenticated ? `${dailyBalls}/1 ⚽ ready` : 'Sign in required'}
                   </span>
-                  <span className="text-[#4ADE80] font-bold">Win: ${prizeUsd.toFixed(2)}</span>
                 </div>
+                <div className="flex items-center justify-between font-mono text-[11px] text-slate-400 tabular-nums">
+                  <span>Bursts at 23:59:59 UTC</span>
+                  <span>{countdownLabel}</span>
+                </div>
+                <p className="text-[11px] text-slate-400 pt-1 border-t border-white/[0.06]">
+                  Free-to-play ranked shootout. No real-money stakes or wallet debits.
+                </p>
               </div>
             )}
 
             {/* Matchup Summary */}
-            <div className="rounded-2xl border border-white/[0.07] bg-[#070B12] p-4 flex items-center justify-between">
+            <div className="rounded-xl border border-white/[0.07] bg-[#070B12] p-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FlagBadge colors={homeTeam.flagColors} />
                 <div>
@@ -701,17 +510,25 @@ export function PenaltyShootoutPage() {
 
             <button
               type="button"
-              disabled={lockingStake}
+              disabled={consumingBall}
               onClick={() => void handleStartMatch()}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#22C55E] hover:bg-[#16A34A] py-3.5 text-sm font-black text-black shadow-lg shadow-[#22C55E]/25 transition-all disabled:opacity-60"
+              className={`min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition-colors disabled:opacity-60 ${
+                wagerMode === 'pvp' && authenticated && dailyBalls < 1
+                  ? 'border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                  : 'bg-[#22C55E] hover:bg-[#16A34A] text-black'
+              }`}
             >
-              {lockingStake ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
+              {consumingBall ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
               <span>
-                {lockingStake
-                  ? 'Locking PvP Stake...'
+                {consumingBall
+                  ? 'Entering Arena...'
                   : wagerMode === 'pvp'
-                  ? `Kick Off ($${safeStakeUsd} Stake)`
-                  : 'Kick Off Champions Shootout'}
+                  ? !authenticated
+                    ? 'Sign in to Play (1 ⚽)'
+                    : dailyBalls >= 1
+                    ? 'Enter (1 ⚽)'
+                    : 'Need ⚽'
+                  : 'Start Practice (Free)'}
               </span>
             </button>
 
@@ -1025,19 +842,21 @@ export function PenaltyShootoutPage() {
 
                   {settledInfo && (
                     <div
-                      className={`rounded-2xl border p-3 text-xs flex items-center justify-between ${
+                      className={`rounded-xl border p-3 text-xs flex items-center justify-between ${
                         settledInfo.won
                           ? 'border-[#22C55E]/40 bg-[#0E1E15] text-[#4ADE80]'
-                          : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                          : 'border-white/10 bg-[#070B12] text-slate-300'
                       }`}
                     >
                       <span className="font-bold">
-                        {settledInfo.won
-                          ? `Synced Payout Credited: +$${settledInfo.payoutUsd.toFixed(2)}`
-                          : 'PvP Stake Auto-Settled'}
+                        {settledInfo.ranked
+                          ? settledInfo.won
+                            ? 'Ranked Shootout Victory'
+                            : 'Ranked Shootout Complete'
+                          : 'Practice Shootout Complete'}
                       </span>
                       <span className="font-mono text-[11px] font-bold tabular-nums">
-                        Bal: ${balance.toFixed(2)}
+                        {settledInfo.ranked ? `${dailyBalls}/1 ⚽ left` : 'Free mode'}
                       </span>
                     </div>
                   )}
@@ -1318,6 +1137,20 @@ export function PenaltyShootoutPage() {
           </div>
         </div>
       )}
+
+      <BallGateModal
+        isOpen={showBallGate}
+        onClose={() => setShowBallGate(false)}
+        gameTitle="ranked Penalty Shootout"
+        onPractice={() => {
+          setWagerMode('practice');
+          matchKeyRef.current = `penalty-practice-${Date.now()}`;
+          matchSettledRef.current = false;
+          setSettledInfo(null);
+          setInArena(true);
+          setMatchNonce((n) => n + 1);
+        }}
+      />
     </div>
   );
 }

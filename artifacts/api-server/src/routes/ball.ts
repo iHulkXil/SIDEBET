@@ -1,172 +1,298 @@
 import fs from "fs";
 import path from "path";
 import { Router, type IRouter } from "express";
-import { authenticateRequest } from "../lib/privy-auth";
+import {
+  AuthConfigError,
+  AuthError,
+  authenticateRequest,
+  extractAccessToken,
+  verifyAccessToken,
+} from "../lib/privy-auth";
 
-/**
- * Free-to-play ⚽ economy
- * - Every UTC day at 00:00 each user is granted 1 ball
- * - Ball expires (bursts) at 23:59:59 UTC same day
- * - PvP games cost 1 ball to enter
- */
 const router: IRouter = Router();
 
-export const BALLS_PER_DAY = 1;
-export const BALL_COST_PER_GAME = 1;
-
-interface BallRecord {
-  balls: number;
-  dayKey: string;
-  grantedAt: string;
-  expiresAt: string;
-  gamesPlayedToday: number;
-}
+export const DAILY_BALL_GRANT = 1;
+const ALLOWED_GAMES = new Set(["pool", "wheel", "penalty"]);
+const MAX_MATCH_KEYS_PER_USER = 32;
 
 const DATA_DIR = path.resolve(process.cwd(), ".data");
-const BALL_FILE = path.join(DATA_DIR, "sidebet_balls.json");
+const BALLS_FILE = path.join(DATA_DIR, "sidebet_balls.json");
 
-type BallStore = Record<string, BallRecord>;
-
-function getTodayUtc(): string {
-  return new Date().toISOString().slice(0, 10);
+interface BallUserRecord {
+  utcDate: string; // YYYY-MM-DD
+  claimed: boolean;
+  ballsRemaining: number; // 0 or 1
+  grantedAt: string | null;
+  expiresAt: string; // YYYY-MM-DDT23:59:59.999Z
+  consumedAt: string | null;
+  consumedGame: string | null;
+  consumedMatchKeys: string[];
 }
 
-function endOfUtcDayIso(dayKey: string): string {
-  return `${dayKey}T23:59:59.999Z`;
+interface BallStoreFile {
+  version: number;
+  users: Record<string, BallUserRecord>;
+  updatedAt: string;
 }
 
-function loadStore(): BallStore {
+function getUtcDayBounds(now = new Date()): {
+  utcDate: string;
+  startsAt: string;
+  expiresAt: string;
+  secondsUntilBurst: number;
+} {
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(now.getUTCDate()).padStart(2, "0");
+  const utcDate = `${year}-${month}-${day}`;
+  const startsAt = `${utcDate}T00:00:00.000Z`;
+  const expiresAt = `${utcDate}T23:59:59.999Z`;
+  const expMs = new Date(expiresAt).getTime();
+  const secondsUntilBurst = Math.max(0, Math.floor((expMs - now.getTime()) / 1000));
+  return { utcDate, startsAt, expiresAt, secondsUntilBurst };
+}
+
+let cachedStore: BallStoreFile | null = null;
+
+function ensureDataDir(): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function loadStore(): BallStoreFile {
+  if (cachedStore) return cachedStore;
   try {
-    if (fs.existsSync(BALL_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(BALL_FILE, "utf-8"));
-      if (parsed && typeof parsed === "object") return parsed as BallStore;
+    if (fs.existsSync(BALLS_FILE)) {
+      const raw = fs.readFileSync(BALLS_FILE, "utf-8");
+      const parsed = JSON.parse(raw) as BallStoreFile;
+      if (parsed && typeof parsed === "object" && parsed.users && typeof parsed.users === "object") {
+        cachedStore = parsed;
+        return parsed;
+      }
     }
   } catch (err) {
-    console.warn("ball store load failed", err);
+    console.warn("Failed to load sidebet_balls.json, initializing fresh store:", err);
   }
-  return {};
+  const fresh: BallStoreFile = {
+    version: 1,
+    users: {},
+    updatedAt: new Date().toISOString(),
+  };
+  cachedStore = fresh;
+  saveStore(fresh);
+  return fresh;
 }
 
-function saveStore(store: BallStore): void {
+function saveStore(store: BallStoreFile): void {
+  store.updatedAt = new Date().toISOString();
+  cachedStore = store;
   try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(BALL_FILE, JSON.stringify(store, null, 2), "utf-8");
+    ensureDataDir();
+    fs.writeFileSync(BALLS_FILE, JSON.stringify(store, null, 2), "utf-8");
   } catch (err) {
-    console.error("ball store save failed", err);
+    console.error("Failed to persist sidebet_balls.json:", err);
   }
 }
 
-function syncUserBall(userId: string): BallRecord {
-  const store = loadStore();
-  const today = getTodayUtc();
-  const now = Date.now();
-  let record = store[userId];
+/**
+ * Ensures the user's record reflects the current UTC calendar day.
+ * When a new UTC day starts, yesterday's ball has burst/expired at 23:59:59 UTC
+ * and the user automatically receives a fresh daily allowance of 1 ball.
+ */
+function syncRecordForToday(store: BallStoreFile, userId: string): {
+  record: BallUserRecord;
+  changed: boolean;
+  bounds: ReturnType<typeof getUtcDayBounds>;
+} {
+  const bounds = getUtcDayBounds();
+  const existing = store.users[userId];
 
-  if (!record || record.dayKey !== today) {
-    record = {
-      balls: BALLS_PER_DAY,
-      dayKey: today,
+  if (!existing || existing.utcDate !== bounds.utcDate) {
+    const fresh: BallUserRecord = {
+      utcDate: bounds.utcDate,
+      claimed: true,
+      ballsRemaining: DAILY_BALL_GRANT,
       grantedAt: new Date().toISOString(),
-      expiresAt: endOfUtcDayIso(today),
-      gamesPlayedToday: 0,
+      expiresAt: bounds.expiresAt,
+      consumedAt: null,
+      consumedGame: null,
+      consumedMatchKeys: [],
     };
-    store[userId] = record;
-    saveStore(store);
-    return record;
+    store.users[userId] = fresh;
+    return { record: fresh, changed: true, bounds };
   }
 
-  if (now > new Date(record.expiresAt).getTime()) {
-    record.balls = 0;
-    store[userId] = record;
-    saveStore(store);
-  }
-
-  return record;
+  return { record: existing, changed: false, bounds };
 }
 
-function publicStatus(record: BallRecord) {
-  const now = Date.now();
-  const expiresMs = new Date(record.expiresAt).getTime();
-  const msLeft = Math.max(0, expiresMs - now);
-  const active = record.balls > 0 && msLeft > 0;
+function serializeStatus(record: BallUserRecord, bounds: ReturnType<typeof getUtcDayBounds>) {
   return {
-    emoji: "⚽",
-    symbol: "BALL",
-    balls: active ? record.balls : 0,
-    dayKey: record.dayKey,
+    authenticated: true,
+    balls: record.ballsRemaining,
+    ballsRemaining: record.ballsRemaining,
+    maxDaily: DAILY_BALL_GRANT,
+    claimed: record.claimed,
+    canClaim: !record.claimed,
+    canPlayRanked: record.ballsRemaining >= 1,
+    utcDate: bounds.utcDate,
+    startsAt: bounds.startsAt,
+    expiresAt: bounds.expiresAt,
+    secondsUntilBurst: bounds.secondsUntilBurst,
     grantedAt: record.grantedAt,
-    expiresAt: record.expiresAt,
-    msUntilBurst: msLeft,
-    gamesPlayedToday: record.gamesPlayedToday,
-    ballsPerDay: BALLS_PER_DAY,
-    costPerGame: BALL_COST_PER_GAME,
-    freeToPlay: true,
-    message: active
-      ? `You have ${record.balls} ⚽ today. Bursts at 23:59 UTC.`
-      : "No active ⚽. Next ball drops at 00:00 UTC.",
+    consumedAt: record.consumedAt,
+    consumedGame: record.consumedGame,
+    cycleLabel: "00:00–23:59:59 UTC",
   };
 }
 
-async function resolveUserId(req: {
-  headers: Record<string, unknown>;
-  query?: Record<string, unknown>;
-  body?: Record<string, unknown>;
-}): Promise<string | null> {
+async function getOptionalUserId(req: Parameters<typeof authenticateRequest>[0]): Promise<string | null> {
+  const token = extractAccessToken(req);
+  if (!token) return null;
   try {
-    const identity = await authenticateRequest(req as never);
+    const identity = await verifyAccessToken(token);
     return identity.privyUserId;
   } catch {
-    const q = req.query?.userId ?? req.body?.userId;
-    if (q) return String(q);
     return null;
   }
 }
 
 router.get("/ball/status", async (req, res) => {
-  const userId = (await resolveUserId(req)) ?? "guest_user";
-  const record = syncUserBall(userId);
-  return res.json({ success: true, userId, ...publicStatus(record) });
+  try {
+    const bounds = getUtcDayBounds();
+    const userId = await getOptionalUserId(req);
+
+    if (!userId) {
+      return res.json({
+        authenticated: false,
+        balls: 0,
+        ballsRemaining: 0,
+        maxDaily: DAILY_BALL_GRANT,
+        claimed: false,
+        canClaim: false,
+        canPlayRanked: false,
+        utcDate: bounds.utcDate,
+        startsAt: bounds.startsAt,
+        expiresAt: bounds.expiresAt,
+        secondsUntilBurst: bounds.secondsUntilBurst,
+        grantedAt: null,
+        consumedAt: null,
+        consumedGame: null,
+        cycleLabel: "00:00–23:59:59 UTC",
+      });
+    }
+
+    const store = loadStore();
+    const { record, changed } = syncRecordForToday(store, userId);
+    if (changed) saveStore(store);
+
+    return res.json(serializeStatus(record, bounds));
+  } catch (err) {
+    console.error("Failed to fetch ball status:", err);
+    return res.status(500).json({ error: "Could not load daily ball status." });
+  }
 });
 
 router.post("/ball/claim", async (req, res) => {
-  const userId = await resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Sign in to claim your daily ⚽." });
-  const record = syncUserBall(userId);
-  return res.json({
-    success: true,
-    claimed: record.balls > 0,
-    ...publicStatus(record),
-  });
+  try {
+    const identity = await authenticateRequest(req);
+    const store = loadStore();
+    const { record, changed, bounds } = syncRecordForToday(store, identity.privyUserId);
+
+    if (!record.claimed) {
+      record.claimed = true;
+      record.ballsRemaining = DAILY_BALL_GRANT;
+      record.grantedAt = new Date().toISOString();
+      record.expiresAt = bounds.expiresAt;
+      saveStore(store);
+      return res.json({
+        success: true,
+        alreadyClaimed: false,
+        message: "Daily ball claimed! Use it before 23:59:59 UTC.",
+        ...serializeStatus(record, bounds),
+      });
+    }
+
+    if (changed) saveStore(store);
+    return res.json({
+      success: true,
+      alreadyClaimed: true,
+      message:
+        record.ballsRemaining > 0
+          ? "Today's daily ball is already active and ready to play."
+          : "Today's daily ball has already been used. Next ball arrives at 00:00 UTC.",
+      ...serializeStatus(record, bounds),
+    });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    console.error("Failed to claim daily ball:", error);
+    return res.status(500).json({ error: "Could not claim daily ball." });
+  }
 });
 
 router.post("/ball/consume", async (req, res) => {
-  const userId = await resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Sign in to play with ⚽." });
+  try {
+    const identity = await authenticateRequest(req);
+    const rawGame = typeof req.body?.game === "string" ? req.body.game.trim().toLowerCase() : "";
+    const game = ALLOWED_GAMES.has(rawGame) ? rawGame : null;
 
-  const game = String(req.body?.game || "pvp").slice(0, 64);
-  const store = loadStore();
-  const record = syncUserBall(userId);
-  const status = publicStatus(record);
+    if (!game) {
+      return res.status(400).json({
+        error: "Invalid game. Expected 'pool', 'wheel', or 'penalty'.",
+      });
+    }
 
-  if (status.balls < BALL_COST_PER_GAME) {
-    return res.status(402).json({
-      error: "No active ⚽. You get 1 ball each day at 00:00 UTC; it bursts at 23:59 UTC.",
-      ...status,
-      needed: BALL_COST_PER_GAME,
+    const rawKey = typeof req.body?.matchKey === "string" ? req.body.matchKey.trim() : "";
+    const matchKey = rawKey.length > 0 ? rawKey.slice(0, 96) : null;
+
+    const store = loadStore();
+    const { record, changed, bounds } = syncRecordForToday(store, identity.privyUserId);
+
+    // Idempotent retry protection by matchKey
+    if (matchKey && record.consumedMatchKeys.includes(matchKey)) {
+      if (changed) saveStore(store);
+      return res.json({
+        success: true,
+        deduplicated: true,
+        game,
+        matchKey,
+        ...serializeStatus(record, bounds),
+      });
+    }
+
+    if (record.ballsRemaining < 1) {
+      if (changed) saveStore(store);
+      return res.status(402).json({
+        error: "No daily ball remaining. Every player gets 1 free ball per day (00:00–23:59:59 UTC). Try Practice mode or return at 00:00 UTC.",
+        code: "BALL_DEPLETED",
+        needed: 1,
+        ...serializeStatus(record, bounds),
+      });
+    }
+
+    record.ballsRemaining = 0;
+    record.consumedAt = new Date().toISOString();
+    record.consumedGame = game;
+    if (matchKey) {
+      record.consumedMatchKeys = [matchKey, ...record.consumedMatchKeys].slice(0, MAX_MATCH_KEYS_PER_USER);
+    }
+    saveStore(store);
+
+    return res.json({
+      success: true,
+      deduplicated: false,
+      game,
+      matchKey,
+      message: `1 daily ball used to enter ranked ${game}.`,
+      ...serializeStatus(record, bounds),
     });
+  } catch (error) {
+    if (error instanceof AuthConfigError) return res.status(503).json({ error: error.message });
+    if (error instanceof AuthError) return res.status(401).json({ error: error.message });
+    console.error("Failed to consume daily ball:", error);
+    return res.status(500).json({ error: "Could not consume daily ball." });
   }
-
-  record.balls = Math.max(0, record.balls - BALL_COST_PER_GAME);
-  record.gamesPlayedToday += 1;
-  store[userId] = record;
-  saveStore(store);
-
-  return res.json({
-    success: true,
-    game,
-    message: `1 ⚽ used to start ${game}.`,
-    ...publicStatus(record),
-  });
 });
 
 export default router;

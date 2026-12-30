@@ -24,6 +24,7 @@ router.use(marketsRouter);
 router.use(walletRouter);
 router.use(betsRouter);
 router.use(pvpRouter);
+router.use(ballRouter);
 router.use(cashierRouter);
 router.use(sportsbookRouter);
 router.use(fantasyRouter);
