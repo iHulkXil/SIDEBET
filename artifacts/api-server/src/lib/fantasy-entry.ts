@@ -79,6 +79,7 @@ function ensureSquad(store: FantasyStoreLite, userId: string): ManagerSquadRecor
   return squad;
 }
 
+/** Free-to-play entry (no USD). Marks manager as entered for leaderboards. */
 export function payFantasyEntry(
   userId: string,
 ):
@@ -94,28 +95,28 @@ export function payFantasyEntry(
   const store = loadLite();
   const squad = ensureSquad(store, userId);
   if (squad.entryPaid) {
-    return { ok: false, error: "Entry fee already paid for this manager." };
+    return { ok: false, error: "Already entered." };
   }
-  const fee = FANTASY_ENTRY_FEE_USD;
-  const debit = debitUserBalanceUsd(userId, fee);
-  if (!debit.ok) {
-    return {
-      ok: false,
-      error: `Insufficient SIDEBET balance. Need $${fee.toFixed(2)} (have $${getUserBalanceUsd(userId).toFixed(2)}). Deposit via Stars or crypto first.`,
-    };
+  const fee = 0;
+  const balanceUsd = getUserBalanceUsd(userId);
+  if (fee > 0) {
+    const debit = debitUserBalanceUsd(userId, fee);
+    if (!debit.ok) {
+      return { ok: false, error: `Insufficient balance. Need $${fee.toFixed(2)}.` };
+    }
+    store.entryPotUsd = Number(((store.entryPotUsd ?? 0) + fee).toFixed(2));
   }
   squad.entryPaid = true;
   squad.entryPaidAt = new Date().toISOString();
   squad.entryFeeUsd = fee;
   squad.updatedAt = new Date().toISOString();
-  store.entryPotUsd = Number(((store.entryPotUsd ?? 0) + fee).toFixed(2));
   store.squads[userId] = squad;
   saveLite(store);
   return {
     ok: true,
     squad,
-    balanceUsd: debit.balanceUsd,
+    balanceUsd,
     entryFeeUsd: fee,
-    entryPotUsd: store.entryPotUsd,
+    entryPotUsd: store.entryPotUsd ?? 0,
   };
 }
