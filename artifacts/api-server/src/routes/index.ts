@@ -11,6 +11,7 @@ import chatRouter from "./chat";
 import telegramRouter from "./telegram";
 import balanceRouter from "./balance";
 import sportsbookRouter from "./sportsbook";
+import fantasyRouter from "./fantasy";
 
 const router: IRouter = Router();
 router.use(healthRouter);
@@ -24,5 +25,6 @@ router.use(betsRouter);
 router.use(pvpRouter);
 router.use(cashierRouter);
 router.use(sportsbookRouter);
+router.use(fantasyRouter);
 router.use('/telegram', telegramRouter);
 export default router;

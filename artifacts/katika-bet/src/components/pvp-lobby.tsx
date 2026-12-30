@@ -47,6 +47,19 @@ const PVP_GAMES = [
     features: ['5 Kicks + Sudden Death', 'Local 2-Player Mode', 'Mobile Touch & Auto Settle'],
     ctaLabel: 'Enter Penalty Arena',
   },
+  {
+    id: 'fantasy',
+    href: '/fantasy',
+    emoji: '🏟️',
+    badge: 'EUROPE LEAGUE',
+    subtitle: 'Squad & Market',
+    title: 'Fantasy Football',
+    description:
+      'Pick a 15-player European squad for the week ahead, trade players on a live supply-and-demand marketplace, and earn traditional fantasy points.',
+    accent: '#22C55E',
+    features: ['$100.0M Budget', 'Supply & Demand Prices', 'Traditional FPL Scoring'],
+    ctaLabel: 'Open Fantasy Football',
+  },
 ] as const;
 
 export function PvPLobby() {

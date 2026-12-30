@@ -46,6 +46,9 @@ const GlobalChatPage = lazy(() =>
 const SportsbookPage = lazy(() =>
   import('@/components/sportsbook-page').then((m) => ({ default: m.SportsbookPage }))
 );
+const FantasyFootballPage = lazy(() =>
+  import('@/components/fantasy/fantasy-page').then((m) => ({ default: m.FantasyFootballPage }))
+);
 
 const PENDING_DEEP_LINK_KEY = 'sidebet_pending_market_open';
 
@@ -135,6 +138,7 @@ function Router() {
         <Route path="/markets" component={Markets} />
         <Route path="/sportsbook" component={SportsbookPage} />
         <Route path="/sports" component={SportsbookPage} />
+        <Route path="/fantasy" component={FantasyFootballPage} />
         <Route path="/pvp" component={PvPLobby} />
         <Route path="/games/pool" component={PoolGamePage} />
         <Route path="/pvp/pool" component={PoolGamePage} />

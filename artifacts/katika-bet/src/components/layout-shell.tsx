@@ -15,6 +15,7 @@ import {
   Gift,
   Trophy,
   User,
+  Shield,
 } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
 import { WalletAuthButton } from '@/components/wallet-auth';
@@ -30,6 +31,7 @@ import { AirtelOfferBanner } from '@/components/airtel-offer-banner';
 const navItems = [
   { href: '/', label: 'Discover', icon: Compass },
   { href: '/sportsbook', label: 'Sportsbook', icon: Trophy },
+  { href: '/fantasy', label: 'Fantasy', icon: Shield },
   { href: '/markets', label: 'Markets', icon: Flame },
   { href: '/pvp', label: 'PvP Arena', icon: Swords },
   { href: '/my-bets', label: 'My Bets', icon: Receipt },

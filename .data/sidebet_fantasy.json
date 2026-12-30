@@ -1,0 +1,3196 @@
+{
+  "version": 1,
+  "currentGameweek": 1,
+  "fixtures": [
+    {
+      "id": "gw1_ata_ars",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "ata",
+      "awayClubId": "ars",
+      "kickoffIso": "2027-01-01T19:30:00.000Z",
+      "homeFdr": 5,
+      "awayFdr": 4,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_nap_tot",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "nap",
+      "awayClubId": "tot",
+      "kickoffIso": "2027-01-02T12:30:00.000Z",
+      "homeFdr": 2,
+      "awayFdr": 4,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_liv_scp",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "liv",
+      "awayClubId": "scp",
+      "kickoffIso": "2027-01-02T14:00:00.000Z",
+      "homeFdr": 3,
+      "awayFdr": 5,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_avl_juv",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "avl",
+      "awayClubId": "juv",
+      "kickoffIso": "2027-01-02T14:00:00.000Z",
+      "homeFdr": 3,
+      "awayFdr": 3,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_mon_mci",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "mon",
+      "awayClubId": "mci",
+      "kickoffIso": "2027-01-02T16:30:00.000Z",
+      "homeFdr": 4,
+      "awayFdr": 3,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_che_psg",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "che",
+      "awayClubId": "psg",
+      "kickoffIso": "2027-01-02T18:00:00.000Z",
+      "homeFdr": 4,
+      "awayFdr": 4,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_rbl_rma",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "rbl",
+      "awayClubId": "rma",
+      "kickoffIso": "2027-01-03T13:00:00.000Z",
+      "homeFdr": 5,
+      "awayFdr": 3,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_bar_bvb",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "bar",
+      "awayClubId": "bvb",
+      "kickoffIso": "2027-01-03T15:30:00.000Z",
+      "homeFdr": 2,
+      "awayFdr": 5,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_acm_new",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "acm",
+      "awayClubId": "new",
+      "kickoffIso": "2027-01-03T17:00:00.000Z",
+      "homeFdr": 2,
+      "awayFdr": 3,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_lev_atm",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "lev",
+      "awayClubId": "atm",
+      "kickoffIso": "2027-01-03T17:00:00.000Z",
+      "homeFdr": 4,
+      "awayFdr": 5,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_mun_int",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "mun",
+      "awayClubId": "int",
+      "kickoffIso": "2027-01-03T19:30:00.000Z",
+      "homeFdr": 4,
+      "awayFdr": 2,
+      "status": "upcoming"
+    },
+    {
+      "id": "gw1_ath_bay",
+      "gameweek": 1,
+      "leagueId": "europe-elite",
+      "leagueName": "UEFA Showcase",
+      "homeClubId": "ath",
+      "awayClubId": "bay",
+      "kickoffIso": "2027-01-04T20:00:00.000Z",
+      "homeFdr": 4,
+      "awayFdr": 3,
+      "status": "upcoming"
+    }
+  ],
+  "market": {
+    "raya": {
+      "playerId": "raya",
+      "currentPrice": 5.6,
+      "prevPrice": 5.6,
+      "changePct": 0,
+      "netDemand": -0.56,
+      "buyVolume": 0,
+      "sellVolume": 10,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "alisson": {
+      "playerId": "alisson",
+      "currentPrice": 5.5,
+      "prevPrice": 5.8,
+      "changePct": -5.2,
+      "netDemand": -0.84,
+      "buyVolume": 1,
+      "sellVolume": 5,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.1,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "courtois": {
+      "playerId": "courtois",
+      "currentPrice": 5.6,
+      "prevPrice": 5.9,
+      "changePct": -5.1,
+      "netDemand": -1.35,
+      "buyVolume": 7,
+      "sellVolume": 5,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "oblak": {
+      "playerId": "oblak",
+      "currentPrice": 5.3,
+      "prevPrice": 5.3,
+      "changePct": 0,
+      "netDemand": -0.79,
+      "buyVolume": 7,
+      "sellVolume": 7,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.9,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "sommer": {
+      "playerId": "sommer",
+      "currentPrice": 5.2,
+      "prevPrice": 5.3,
+      "changePct": -1.9,
+      "netDemand": -0.8,
+      "buyVolume": 8,
+      "sellVolume": 5,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.2,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "maignan": {
+      "playerId": "maignan",
+      "currentPrice": 5.3,
+      "prevPrice": 5.2,
+      "changePct": 1.9,
+      "netDemand": 0.56,
+      "buyVolume": 6,
+      "sellVolume": 7,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "donnarumma": {
+      "playerId": "donnarumma",
+      "currentPrice": 5.5,
+      "prevPrice": 5.3,
+      "changePct": 3.8,
+      "netDemand": 0.66,
+      "buyVolume": 8,
+      "sellVolume": 8,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.7,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "ederson": {
+      "playerId": "ederson",
+      "currentPrice": 5.6,
+      "prevPrice": 5.5,
+      "changePct": 1.8,
+      "netDemand": 0.95,
+      "buyVolume": 13,
+      "sellVolume": 7,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "neuer": {
+      "playerId": "neuer",
+      "currentPrice": 5.4,
+      "prevPrice": 5.1,
+      "changePct": 5.9,
+      "netDemand": 1.07,
+      "buyVolume": 10,
+      "sellVolume": 1,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "digregorio": {
+      "playerId": "digregorio",
+      "currentPrice": 5,
+      "prevPrice": 4.8,
+      "changePct": 4.2,
+      "netDemand": 0.97,
+      "buyVolume": 7,
+      "sellVolume": 2,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "simon": {
+      "playerId": "simon",
+      "currentPrice": 4.3,
+      "prevPrice": 4.6,
+      "changePct": -6.5,
+      "netDemand": -1.29,
+      "buyVolume": 9,
+      "sellVolume": 12,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 4.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 4.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 4.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "martinez": {
+      "playerId": "martinez",
+      "currentPrice": 5.1,
+      "prevPrice": 4.8,
+      "changePct": 6.2,
+      "netDemand": 1,
+      "buyVolume": 10,
+      "sellVolume": 1,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "saliba": {
+      "playerId": "saliba",
+      "currentPrice": 6.5,
+      "prevPrice": 6.3,
+      "changePct": 3.2,
+      "netDemand": 0.91,
+      "buyVolume": 9,
+      "sellVolume": 7,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "gabriel": {
+      "playerId": "gabriel",
+      "currentPrice": 6.8,
+      "prevPrice": 6.2,
+      "changePct": 9.7,
+      "netDemand": 1.39,
+      "buyVolume": 4,
+      "sellVolume": 2,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "trent": {
+      "playerId": "trent",
+      "currentPrice": 7.4,
+      "prevPrice": 7,
+      "changePct": 5.7,
+      "netDemand": 0.78,
+      "buyVolume": 12,
+      "sellVolume": 0,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "vandijk": {
+      "playerId": "vandijk",
+      "currentPrice": 6.6,
+      "prevPrice": 6.6,
+      "changePct": 0,
+      "netDemand": 0.38,
+      "buyVolume": 5,
+      "sellVolume": 6,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "gvardiol": {
+      "playerId": "gvardiol",
+      "currentPrice": 6.4,
+      "prevPrice": 6.3,
+      "changePct": 1.6,
+      "netDemand": 0.25,
+      "buyVolume": 7,
+      "sellVolume": 6,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "grimaldo": {
+      "playerId": "grimaldo",
+      "currentPrice": 6.7,
+      "prevPrice": 6.7,
+      "changePct": 0,
+      "netDemand": -0.43,
+      "buyVolume": 9,
+      "sellVolume": 10,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.7,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "frimpong": {
+      "playerId": "frimpong",
+      "currentPrice": 6.7,
+      "prevPrice": 6.5,
+      "changePct": 3.1,
+      "netDemand": 1.12,
+      "buyVolume": 5,
+      "sellVolume": 2,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.9,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.7,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "hakimi": {
+      "playerId": "hakimi",
+      "currentPrice": 6.8,
+      "prevPrice": 6.8,
+      "changePct": 0,
+      "netDemand": 0.73,
+      "buyVolume": 10,
+      "sellVolume": 4,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.1,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "kounde": {
+      "playerId": "kounde",
+      "currentPrice": 6,
+      "prevPrice": 6.1,
+      "changePct": -1.6,
+      "netDemand": 0.08,
+      "buyVolume": 5,
+      "sellVolume": 6,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "cubarsi": {
+      "playerId": "cubarsi",
+      "currentPrice": 5.1,
+      "prevPrice": 4.8,
+      "changePct": 6.2,
+      "netDemand": 0.71,
+      "buyVolume": 10,
+      "sellVolume": 4,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "rudiger": {
+      "playerId": "rudiger",
+      "currentPrice": 6,
+      "prevPrice": 6.1,
+      "changePct": -1.6,
+      "netDemand": -0.4,
+      "buyVolume": 8,
+      "sellVolume": 3,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "dimarco": {
+      "playerId": "dimarco",
+      "currentPrice": 6.3,
+      "prevPrice": 6.7,
+      "changePct": -6,
+      "netDemand": -1.28,
+      "buyVolume": 8,
+      "sellVolume": 10,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "bastoni": {
+      "playerId": "bastoni",
+      "currentPrice": 6.2,
+      "prevPrice": 6.1,
+      "changePct": 1.6,
+      "netDemand": 1.04,
+      "buyVolume": 3,
+      "sellVolume": 7,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.2,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "theohernandez": {
+      "playerId": "theohernandez",
+      "currentPrice": 6.1,
+      "prevPrice": 6.2,
+      "changePct": -1.6,
+      "netDemand": 0,
+      "buyVolume": 1,
+      "sellVolume": 8,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "davies": {
+      "playerId": "davies",
+      "currentPrice": 5.8,
+      "prevPrice": 5.9,
+      "changePct": -1.7,
+      "netDemand": 0.15,
+      "buyVolume": 0,
+      "sellVolume": 1,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "pedroporro": {
+      "playerId": "pedroporro",
+      "currentPrice": 5.4,
+      "prevPrice": 5.5,
+      "changePct": -1.8,
+      "netDemand": -0.21,
+      "buyVolume": 2,
+      "sellVolume": 4,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "cucurella": {
+      "playerId": "cucurella",
+      "currentPrice": 5.2,
+      "prevPrice": 5.3,
+      "changePct": -1.9,
+      "netDemand": 0.13,
+      "buyVolume": 1,
+      "sellVolume": 6,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.2,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "buongiorno": {
+      "playerId": "buongiorno",
+      "currentPrice": 5.1,
+      "prevPrice": 5,
+      "changePct": 2,
+      "netDemand": 1.05,
+      "buyVolume": 9,
+      "sellVolume": 9,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.7,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "bremer": {
+      "playerId": "bremer",
+      "currentPrice": 5.4,
+      "prevPrice": 5.4,
+      "changePct": 0,
+      "netDemand": 0.03,
+      "buyVolume": 7,
+      "sellVolume": 4,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "schlotterbeck": {
+      "playerId": "schlotterbeck",
+      "currentPrice": 5,
+      "prevPrice": 4.8,
+      "changePct": 4.2,
+      "netDemand": 0.85,
+      "buyVolume": 2,
+      "sellVolume": 3,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "hall": {
+      "playerId": "hall",
+      "currentPrice": 4.4,
+      "prevPrice": 4.7,
+      "changePct": -6.4,
+      "netDemand": -0.74,
+      "buyVolume": 6,
+      "sellVolume": 5,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 4.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 4.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "inacio": {
+      "playerId": "inacio",
+      "currentPrice": 4.9,
+      "prevPrice": 4.7,
+      "changePct": 4.3,
+      "netDemand": 0.85,
+      "buyVolume": 9,
+      "sellVolume": 0,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 4.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 4.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 4.9,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "salah": {
+      "playerId": "salah",
+      "currentPrice": 12.3,
+      "prevPrice": 12.7,
+      "changePct": -3.1,
+      "netDemand": -1.35,
+      "buyVolume": 11,
+      "sellVolume": 8,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 8.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 12.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 13.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 12.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 12.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "palmer": {
+      "playerId": "palmer",
+      "currentPrice": 11.2,
+      "prevPrice": 10.7,
+      "changePct": 4.7,
+      "netDemand": 1.18,
+      "buyVolume": 7,
+      "sellVolume": 1,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.9,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 10.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 10.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 10.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 11.2,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "saka": {
+      "playerId": "saka",
+      "currentPrice": 10.1,
+      "prevPrice": 10.2,
+      "changePct": -1,
+      "netDemand": -1.12,
+      "buyVolume": 6,
+      "sellVolume": 4,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 10.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 10.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 10.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 10.1,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "vinicius": {
+      "playerId": "vinicius",
+      "currentPrice": 11.6,
+      "prevPrice": 11.4,
+      "changePct": 1.8,
+      "netDemand": -0.57,
+      "buyVolume": 7,
+      "sellVolume": 3,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 8.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 11.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 11.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 11.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 11.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "bellingham": {
+      "playerId": "bellingham",
+      "currentPrice": 10.8,
+      "prevPrice": 10.2,
+      "changePct": 5.9,
+      "netDemand": 1.12,
+      "buyVolume": 3,
+      "sellVolume": 9,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 10.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 10.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 10.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 10.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "yamal": {
+      "playerId": "yamal",
+      "currentPrice": 10,
+      "prevPrice": 10,
+      "changePct": 0,
+      "netDemand": 0.54,
+      "buyVolume": 1,
+      "sellVolume": 8,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 10,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 10,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "raphinha": {
+      "playerId": "raphinha",
+      "currentPrice": 9.2,
+      "prevPrice": 9.5,
+      "changePct": -3.2,
+      "netDemand": -1.16,
+      "buyVolume": 6,
+      "sellVolume": 2,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.7,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9.2,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "musiala": {
+      "playerId": "musiala",
+      "currentPrice": 9,
+      "prevPrice": 9.6,
+      "changePct": -6.2,
+      "netDemand": -1.33,
+      "buyVolume": 1,
+      "sellVolume": 5,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "wirtz": {
+      "playerId": "wirtz",
+      "currentPrice": 9.6,
+      "prevPrice": 9.1,
+      "changePct": 5.5,
+      "netDemand": 1.29,
+      "buyVolume": 13,
+      "sellVolume": 4,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "foden": {
+      "playerId": "foden",
+      "currentPrice": 8.7,
+      "prevPrice": 9.1,
+      "changePct": -4.4,
+      "netDemand": -1.18,
+      "buyVolume": 11,
+      "sellVolume": 4,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.7,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.7,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "bruno": {
+      "playerId": "bruno",
+      "currentPrice": 8.9,
+      "prevPrice": 8.7,
+      "changePct": 2.3,
+      "netDemand": 0.83,
+      "buyVolume": 3,
+      "sellVolume": 4,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 8.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 8.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 8.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.9,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "odegaard": {
+      "playerId": "odegaard",
+      "currentPrice": 8.6,
+      "prevPrice": 8.6,
+      "changePct": 0,
+      "netDemand": 0.63,
+      "buyVolume": 10,
+      "sellVolume": 5,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 8.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 8.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 8.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "son": {
+      "playerId": "son",
+      "currentPrice": 9.4,
+      "prevPrice": 9.4,
+      "changePct": 0,
+      "netDemand": 0.26,
+      "buyVolume": 1,
+      "sellVolume": 7,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "dembele": {
+      "playerId": "dembele",
+      "currentPrice": 9.2,
+      "prevPrice": 9.2,
+      "changePct": 0,
+      "netDemand": 1,
+      "buyVolume": 11,
+      "sellVolume": 9,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.9,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 8.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 8.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9.2,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "barella": {
+      "playerId": "barella",
+      "currentPrice": 7.5,
+      "prevPrice": 7.3,
+      "changePct": 2.7,
+      "netDemand": 0.36,
+      "buyVolume": 7,
+      "sellVolume": 7,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.7,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "pulisic": {
+      "playerId": "pulisic",
+      "currentPrice": 7.8,
+      "prevPrice": 7.6,
+      "changePct": 2.6,
+      "netDemand": -0.11,
+      "buyVolume": 2,
+      "sellVolume": 3,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "kvara": {
+      "playerId": "kvara",
+      "currentPrice": 8.6,
+      "prevPrice": 8.5,
+      "changePct": 1.2,
+      "netDemand": 0.43,
+      "buyVolume": 2,
+      "sellVolume": 0,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.4,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 8.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 8.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 8.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "lookman": {
+      "playerId": "lookman",
+      "currentPrice": 8.4,
+      "prevPrice": 8.2,
+      "changePct": 2.4,
+      "netDemand": 1.3,
+      "buyVolume": 14,
+      "sellVolume": 5,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 8.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "rogers": {
+      "playerId": "rogers",
+      "currentPrice": 5.6,
+      "prevPrice": 5.6,
+      "changePct": 0,
+      "netDemand": 0.16,
+      "buyVolume": 10,
+      "sellVolume": 0,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "gordon": {
+      "playerId": "gordon",
+      "currentPrice": 7.4,
+      "prevPrice": 7.5,
+      "changePct": -1.3,
+      "netDemand": 0.34,
+      "buyVolume": 2,
+      "sellVolume": 5,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "xavi": {
+      "playerId": "xavi",
+      "currentPrice": 7.4,
+      "prevPrice": 7.6,
+      "changePct": -2.6,
+      "netDemand": -0.22,
+      "buyVolume": 2,
+      "sellVolume": 6,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "nico": {
+      "playerId": "nico",
+      "currentPrice": 7.3,
+      "prevPrice": 7.2,
+      "changePct": 1.4,
+      "netDemand": 0.54,
+      "buyVolume": 12,
+      "sellVolume": 6,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "mctominay": {
+      "playerId": "mctominay",
+      "currentPrice": 5.8,
+      "prevPrice": 6.1,
+      "changePct": -4.9,
+      "netDemand": -1.2,
+      "buyVolume": 4,
+      "sellVolume": 8,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "brandt": {
+      "playerId": "brandt",
+      "currentPrice": 6.5,
+      "prevPrice": 6.4,
+      "changePct": 1.6,
+      "netDemand": -0.22,
+      "buyVolume": 9,
+      "sellVolume": 0,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 6.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 6.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 6.5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "haaland": {
+      "playerId": "haaland",
+      "currentPrice": 14.4,
+      "prevPrice": 14.5,
+      "changePct": -0.7,
+      "netDemand": 0.4,
+      "buyVolume": 5,
+      "sellVolume": 7,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 8.9,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 14.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 13.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 14.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 14.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "mbappe": {
+      "playerId": "mbappe",
+      "currentPrice": 13,
+      "prevPrice": 13.3,
+      "changePct": -2.3,
+      "netDemand": -1.36,
+      "buyVolume": 2,
+      "sellVolume": 7,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 8.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 13.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 13,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 13.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 13,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "kane": {
+      "playerId": "kane",
+      "currentPrice": 12.3,
+      "prevPrice": 11.9,
+      "changePct": 3.4,
+      "netDemand": 1.28,
+      "buyVolume": 11,
+      "sellVolume": 1,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 8.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 12.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 11.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 11.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 12.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "lewandowski": {
+      "playerId": "lewandowski",
+      "currentPrice": 10.8,
+      "prevPrice": 10.7,
+      "changePct": 0.9,
+      "netDemand": 0.88,
+      "buyVolume": 11,
+      "sellVolume": 4,
+      "supplyPool": 32,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 10.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 10.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 10.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 10.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "isak": {
+      "playerId": "isak",
+      "currentPrice": 8.7,
+      "prevPrice": 8.9,
+      "changePct": -2.2,
+      "netDemand": -1.36,
+      "buyVolume": 10,
+      "sellVolume": 8,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 8.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.7,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "gyokeres": {
+      "playerId": "gyokeres",
+      "currentPrice": 9.3,
+      "prevPrice": 9.6,
+      "changePct": -3.1,
+      "netDemand": -0.17,
+      "buyVolume": 11,
+      "sellVolume": 8,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "lautaro": {
+      "playerId": "lautaro",
+      "currentPrice": 9.2,
+      "prevPrice": 9.6,
+      "changePct": -4.2,
+      "netDemand": -1.02,
+      "buyVolume": 9,
+      "sellVolume": 3,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 7,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 9.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 9.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 9.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9.2,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "watkins": {
+      "playerId": "watkins",
+      "currentPrice": 9.1,
+      "prevPrice": 8.8,
+      "changePct": 3.4,
+      "netDemand": 1.12,
+      "buyVolume": 4,
+      "sellVolume": 1,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.7,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 8.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 8.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 8.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 9.1,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "griezmann": {
+      "playerId": "griezmann",
+      "currentPrice": 8.3,
+      "prevPrice": 8.5,
+      "changePct": -2.4,
+      "netDemand": -1.17,
+      "buyVolume": 1,
+      "sellVolume": 6,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 8.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 8.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 8.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "vlahovic": {
+      "playerId": "vlahovic",
+      "currentPrice": 8.3,
+      "prevPrice": 7.8,
+      "changePct": 6.4,
+      "netDemand": 1.36,
+      "buyVolume": 10,
+      "sellVolume": 3,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 8.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "retegui": {
+      "playerId": "retegui",
+      "currentPrice": 7.5,
+      "prevPrice": 7.3,
+      "changePct": 2.7,
+      "netDemand": 0.28,
+      "buyVolume": 9,
+      "sellVolume": 8,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.2,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "openda": {
+      "playerId": "openda",
+      "currentPrice": 7.8,
+      "prevPrice": 7.5,
+      "changePct": 4,
+      "netDemand": 0.6,
+      "buyVolume": 2,
+      "sellVolume": 2,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.1,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "guirassy": {
+      "playerId": "guirassy",
+      "currentPrice": 7.8,
+      "prevPrice": 7.9,
+      "changePct": -1.3,
+      "netDemand": 0.15,
+      "buyVolume": 8,
+      "sellVolume": 8,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 6.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.8,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "lukaku": {
+      "playerId": "lukaku",
+      "currentPrice": 7.4,
+      "prevPrice": 7.5,
+      "changePct": -1.3,
+      "netDemand": -0.25,
+      "buyVolume": 6,
+      "sellVolume": 9,
+      "supplyPool": 24,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 5.9,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 7.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 7.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 7.5,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 7.4,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "balogun": {
+      "playerId": "balogun",
+      "currentPrice": 5.6,
+      "prevPrice": 5.6,
+      "changePct": 0,
+      "netDemand": 0.17,
+      "buyVolume": 11,
+      "sellVolume": 5,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.8,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.4,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.7,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.6,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "hojlund": {
+      "playerId": "hojlund",
+      "currentPrice": 5.5,
+      "prevPrice": 5.9,
+      "changePct": -6.8,
+      "netDemand": -1.16,
+      "buyVolume": 10,
+      "sellVolume": 5,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.6,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 6,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.9,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "delap": {
+      "playerId": "delap",
+      "currentPrice": 5,
+      "prevPrice": 5.1,
+      "changePct": -2,
+      "netDemand": -0.97,
+      "buyVolume": 2,
+      "sellVolume": 6,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.5,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 5.2,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    },
+    "embolo": {
+      "playerId": "embolo",
+      "currentPrice": 5.3,
+      "prevPrice": 5.1,
+      "changePct": 3.9,
+      "netDemand": 1.06,
+      "buyVolume": 3,
+      "sellVolume": 8,
+      "supplyPool": 18,
+      "ownershipCount": 0,
+      "totalPoints": 0,
+      "lastGwPoints": 0,
+      "form": 4.3,
+      "priceHistory": [
+        {
+          "t": "2026-12-27T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-28T08:45:15.599Z",
+          "price": 4.8,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-29T08:45:15.599Z",
+          "price": 5.1,
+          "volume": 0,
+          "side": "init"
+        },
+        {
+          "t": "2026-12-30T08:45:15.599Z",
+          "price": 5.3,
+          "volume": 0,
+          "side": "init"
+        }
+      ]
+    }
+  },
+  "squads": {},
+  "orders": [],
+  "gwResults": [],
+  "updatedAt": "2026-12-30T08:45:15.610Z"
+}
