@@ -96,25 +96,16 @@ function summaryStorageKey(userId: string) {
   return `sidebet_ledger_summary:${userId}`;
 }
 
-/** PvP free-to-play pages: unlock legacy USD stake gates. Real balance still used on /wallet. */
-function isPvpGamePath(): boolean {
-  if (typeof window === 'undefined') return false;
-  return /\/games\/(pool|wheel|penalty)/.test(window.location.pathname || '');
-}
-
 export function getWalletBalance(userId?: string | null): number {
   if (!userId) return 0;
   try {
     const raw = localStorage.getItem(balanceStorageKey(userId));
-    if (raw === null) {
-      return isPvpGamePath() ? 100_000 : 0;
-    }
+    if (raw === null) return 0;
     const parsed = Number(raw);
-    if (!Number.isFinite(parsed) || parsed < 0) return isPvpGamePath() ? 100_000 : 0;
-    if (isPvpGamePath()) return Math.max(parsed, 100_000);
+    if (!Number.isFinite(parsed) || parsed < 0) return 0;
     return parsed;
   } catch {
-    return isPvpGamePath() ? 100_000 : 0;
+    return 0;
   }
 }
 

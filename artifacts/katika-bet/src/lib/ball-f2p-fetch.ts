@@ -25,13 +25,20 @@ export function installBallF2PFetchIntercept() {
       return original(input as RequestInfo, init);
     }
 
-    let game = 'pvp';
+    const pathname = window.location.pathname || '';
+    let game = /\/games\/wheel/.test(pathname)
+      ? 'wheel'
+      : /\/games\/penalty/.test(pathname)
+        ? 'penalty'
+        : 'pool';
     let matchKey: string | undefined;
     try {
       const raw = init?.body;
       if (typeof raw === 'string') {
         const parsed = JSON.parse(raw) as { game?: string; matchKey?: string };
-        if (parsed.game) game = String(parsed.game);
+        if (parsed.game && ['pool', 'wheel', 'penalty'].includes(parsed.game.toLowerCase())) {
+          game = parsed.game.toLowerCase();
+        }
         if (parsed.matchKey) matchKey = String(parsed.matchKey);
       }
     } catch {

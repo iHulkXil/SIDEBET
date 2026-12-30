@@ -28,6 +28,5 @@ router.use(ballRouter);
 router.use(cashierRouter);
 router.use(sportsbookRouter);
 router.use(fantasyRouter);
-router.use(ballRouter);
 router.use('/telegram', telegramRouter);
 export default router;
